@@ -1,0 +1,64 @@
+.merge-analysis { border: 1px solid var(--rim); border-radius: var(--r-4); background: var(--panel); color: var(--ink); padding: 0; width: min(460px,calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-shadow: var(--shadow-float); }
+.merge-analysis::backdrop { background: var(--scrim); }
+.merge-analysis__header,.merge-analysis__footer { display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);padding:var(--sp-3); }
+.merge-analysis__footer { flex-wrap:wrap; }
+.merge-analysis__footer[hidden] { display: none; }
+/* .btn 自带 display，[hidden] 的 UA 规则赢不了它，这里显式压回去 */
+.merge-analysis__footer .btn[hidden] { display: none; }
+.merge-analysis__chips { display:flex;flex-wrap:wrap;gap:var(--sp-2); }
+.merge-analysis__chips[hidden] { display:none; }
+.merge-analysis__time.is-empty { font-size:var(--fs-1);font-weight:400;color:var(--ink-2);letter-spacing:0; }
+.merge-analysis__header { border-bottom:1px solid var(--hairline); }
+.merge-analysis__header h2 { margin:0;font-size:var(--fs-3);font-weight:var(--w-strong);letter-spacing:-.01em; }
+.merge-analysis__head { display:flex;align-items:center;gap:var(--sp-1);margin-right:-8px; }
+.merge-analysis__head .merge-analysis__close { margin:0; }
+.merge-analysis__close { display:inline-flex;align-items:center;justify-content:center;width:var(--hit-lg);height:var(--hit-lg);margin:-8px -8px -8px 0;padding:0;border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink-2);cursor:pointer;transition:background var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out); }
+.merge-analysis__close:hover { background:var(--hover);color:var(--ink); }
+.merge-analysis__body { padding:var(--sp-3);display:grid;gap:var(--sp-3);overflow:auto;max-height:calc(100dvh - 150px); }
+.merge-analysis__fields { display:grid;grid-template-columns:1fr 1fr;gap:var(--sp-3); }
+.merge-analysis__range { display:flex;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;gap:var(--sp-2); }
+.merge-analysis__range p { margin:0; }
+.merge-analysis__time { font-variant-numeric:tabular-nums;font-size:var(--fs-3);font-weight:600;letter-spacing:-.01em;line-height:1.25; }
+.merge-analysis__meta { margin-top:var(--sp-1);color:var(--ink-2);font-size:var(--fs-1);font-variant-numeric:tabular-nums; }
+.merge-analysis__actions { display:flex;flex-wrap:wrap;gap:var(--sp-2); }
+.merge-analysis__status { margin:0;color:var(--ink-2);font-size:var(--fs-1);font-variant-numeric:tabular-nums;line-height:1.5; }
+.merge-analysis__status:empty { display:none; }
+.merge-analysis__summary { display:grid;gap:var(--sp-2); }
+.merge-analysis__summary[hidden] { display:none; }
+.merge-analysis__bar { display:flex;gap:2px;height:6px;border-radius:var(--r-1);overflow:hidden;background:var(--fill); }
+.merge-analysis__bar-seg { flex:1 1 0;min-width:3px;background:var(--ink-3); }
+.merge-analysis__bar-seg[data-state="matched"],.merge-analysis__bar-seg[data-state="composited"] { background:var(--accent); }
+.merge-analysis__bar-seg[data-state="identity_unmatched"],.merge-analysis__bar-seg[data-state="identity_ambiguous"],.merge-analysis__bar-seg[data-state="alignment_failed"],.merge-analysis__bar-seg[data-state="not_detected"] { background:var(--caution); }
+.merge-analysis__bar-seg[data-state="processing_failed"] { background:var(--error); }
+.merge-analysis__legend { margin:0;color:var(--ink-2);font-size:var(--fs-1);font-variant-numeric:tabular-nums;line-height:1.5; }
+.merge-analysis__list { display:grid;gap:2px;max-height:240px;overflow:auto; }
+.merge-analysis__list:empty { display:none; }
+.merge-analysis__item { display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:var(--sp-2);width:100%;min-height:var(--hit);padding:0 var(--sp-2);border:0;border-radius:var(--r-2);background:transparent;color:var(--ink);font:inherit;font-size:var(--fs-1);text-align:left;cursor:pointer;transition:background var(--t-hover) var(--ease-out); }
+.merge-analysis__item:hover { background:var(--hover); }
+.merge-analysis__item-text { overflow:hidden;text-overflow:ellipsis;white-space:nowrap; }
+.merge-analysis__item-time { color:var(--ink-2);font-variant-numeric:tabular-nums;white-space:nowrap; }
+.merge-analysis__dot { width:8px;height:8px;border-radius:var(--r-pill);background:var(--accent); }
+.merge-analysis__dot[data-state="identity_unmatched"],.merge-analysis__dot[data-state="identity_ambiguous"],.merge-analysis__dot[data-state="alignment_failed"],.merge-analysis__dot[data-state="not_detected"] { background:var(--caution); }
+.merge-analysis__dot[data-state="processing_failed"] { background:var(--error); }
+.merge-analysis__dot[data-state="original"] { background:var(--ink-3); }
+.merge-analysis__advanced { border-top:1px solid var(--hairline);padding-top:var(--sp-2);display:grid;gap:var(--sp-2); }
+.merge-analysis__advanced summary { display:flex;align-items:center;min-height:var(--hit);color:var(--ink-2);font-size:var(--fs-1);cursor:pointer; }
+.merge-analysis__advanced[open] summary { color:var(--ink); }
+.analysis-segment { position:absolute;top:25%;height:50%;min-width:2px;background:var(--accent);opacity:.6;border-radius:var(--r-1); }
+.analysis-segment[data-state="identity_unmatched"],.analysis-segment[data-state="identity_ambiguous"],.analysis-segment[data-state="alignment_failed"] { background:var(--caution); }
+.analysis-segment[data-state="processing_failed"] { background:var(--error); }
+.analysis-segment[data-state="not_detected"],.analysis-segment[data-state="original"] { background:var(--ink-3); }
+@media (max-width:520px) { .merge-analysis__fields { grid-template-columns:1fr; } }
+@media (prefers-reduced-motion:reduce) { .merge-analysis__close,.merge-analysis__item { transition:none; } }
+.merge-analysis__hint { margin:0;color:var(--ink-2);font-size:var(--fs-1);line-height:1.5; }
+.merge-analysis__hint[hidden] { display:none; }
+.merge-analysis__advanced summary:focus-visible { outline:2px solid var(--accent-line);outline-offset:2px;border-radius:var(--r-1); }
+/* 同帧对比：版本切换与逐帧步进都留在面板里；对比时面板自己让到屏幕底部，
+   原片/合成两窗露出来，预览布局本身不变。 */
+.merge-analysis__compare { display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2); }
+.merge-analysis__compare[hidden] { display:none; }
+.merge-analysis__versions,.merge-analysis__frames { display:flex;align-items:center;gap:var(--sp-1); }
+.merge-analysis__versions .btn[aria-pressed="true"] { background:var(--accent-soft);color:var(--ink); }
+.merge-analysis__frames .num { min-width:64px;text-align:center;color:var(--ink-2);font-size:var(--fs-1);font-variant-numeric:tabular-nums; }
+.merge-analysis--compare { inset:auto auto var(--sp-4) 50%; transform:translateX(-50%); margin:0; width:min(720px,calc(100vw - 32px)); }
+.merge-analysis--compare::backdrop { background:transparent; }

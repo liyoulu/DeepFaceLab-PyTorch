@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>变脸 · 分析与审阅流程演示</title>
+<style>
+:root{color-scheme:dark;--bg:#171819;--panel:#222425;--line:#373a3b;--soft:#aaaead;--text:#edeff0;--yellow:#e8bf64;--red:#ef817b;--green:#82c4a0}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.6 "Microsoft YaHei","Noto Sans SC",system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:44px 26px}h1,h2,h3,p{margin:0}h1{font-size:28px}h2{font-size:17px}h3{font-size:14px}header p,.muted,small{color:var(--soft)}header p{margin-top:8px}
+button{font:inherit;color:inherit;border:1px solid transparent;border-radius:8px;background:#303233;padding:6px 12px;cursor:pointer}
+button:hover{background:#414445}button:focus-visible{outline:2px solid #dce2df;outline-offset:2px}button:disabled{opacity:.55;cursor:default}
+button[aria-pressed=true],button.primary{background:#55595a}button.primary:hover{background:#696e70}.quiet{background:transparent}
+aside,.workbench,.explain{border:1px solid var(--line);border-radius:14px;background:var(--panel)}.controls{margin:25px 0 14px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.controls strong{margin-right:6px}.layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:14px}.bar{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line);gap:10px}
+.workspace,.side,.explain{padding:16px}.side h2{margin-bottom:8px}.side p+p{margin-top:10px}.workspace{min-height:385px}
+.summary{border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:14px}.metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:10px 0;gap:8px}.metrics b,.metrics small{display:block}.metrics b{font-size:20px}.actions,.filters{display:flex;gap:6px;flex-wrap:wrap}.filters{margin-bottom:7px}.filters button{padding:3px 10px}
+.notice{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 14px;padding:9px 11px;background:#2d2f30;border-radius:8px}.notice button{flex:none}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--yellow);flex:none}.red{background:var(--red)}.green{background:var(--green)}.item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 3px}.item+.item{border-top:1px solid #343637}.item span:first-child{display:flex;align-items:center;gap:9px}.item time{font-variant-numeric:tabular-nums;color:var(--soft)}
+.list{min-height:125px}.list .muted{padding:10px 2px}
+.explain{margin-top:14px}.steps{margin:10px 0 0;padding-left:22px}.steps li+li{margin-top:7px}.steps strong{font-weight:650}
+@media(max-width:720px){main{padding:24px 14px}.layout{grid-template-columns:1fr}.workspace{min-height:310px}}
+</style>
+</head>
+<body><main>
+<header><h1>分析与审阅</h1><p>交互原型 · 使用示例素材。切换场景观察审阅提示，点击「分析」查看结果卡。</p></header>
+<nav class="controls" aria-label="演示场景">
+<strong>示例素材状态</strong>
+<button data-scene="original">原画素材未扫</button>
+<button data-scene="missing">已有条目 · 检查未完成</button>
+<button data-scene="partial">扫描中断</button>
+<button data-scene="complete">扫描完成</button>
+</nav>
+<div class="layout">
+<section class="workbench" aria-labelledby="review-heading">
+<div class="bar"><h2 id="review-heading">审阅</h2><button id="analysis" aria-controls="analysis-card" aria-expanded="false">分析</button></div>
+<div class="workspace">
+<section id="analysis-card" class="summary" aria-label="人物分析" hidden></section>
+<div id="scan-status" aria-live="polite"></div>
+<div class="filters" aria-label="审阅类别">
+<button data-filter="闪脸">闪脸</button><button data-filter="待定">待定</button><button data-filter="无脸">无脸</button><button data-filter="运动模糊">运动模糊</button>
+</div>
+<div id="items" class="list" aria-live="polite"></div>
+</div>
+</section>
+<aside class="side">
+<h2>条目从哪里来</h2>
+<p>旧版无脸扫描留下的候选会随项目保留。新版逐帧检查按素材读取缓存，两份记录可能不同步。</p>
+<p id="reason"></p>
+<p class="muted" id="old"></p>
+</aside>
+</div>
+<section class="explain">
+<h2>建议流程</h2>
+<ol class="steps">
+<li><strong>导入素材</strong>。需要换脸的素材后台排队进行逐帧检查，已完成的结果直接复用。</li>
+<li><strong>打开「分析」</strong>。同一张卡显示「人物匹配」「逐帧检查」和「运动模糊复核」的进度。未完成的步骤可直接继续。</li>
+<li><strong>继续审阅</strong>。已有无脸条目标明来自旧扫描，素材提示显示需要继续的步骤。运动模糊复核完成后，自动忽略的片段进入「运动模糊」。</li>
+<li><strong>查看分析结果</strong>。所需步骤全部完成后，工具栏显示「分析完成」，审阅页收起素材提示。重新打开分析仍能查看摘要。</li>
+</ol>
+</section>
+</main>
+<script>
+const scenes = {
+  original: {name:'背景.mp4', needed:false, state:'absent', reason:'背景.mp4 只保留原画。人物分析已经给主片生成了待定条目。'},
+  missing: {name:'主片.mp4', needed:true, state:'absent', reason:'第一条无脸来自旧扫描。主片.mp4 需要换脸，当前缺少新版逐帧检查结果。'},
+  partial: {name:'主片.mp4', needed:true, state:'partial', reason:'第一条无脸来自旧扫描。主片.mp4 已保存逐帧检查进度，可以从断点继续。'},
+  complete: {name:'主片.mp4', needed:true, state:'complete', reason:'主片.mp4 已完成无脸扫描与运动模糊复核。列表会补入这次扫描找到的条目。'}
+};
+const $ = id => document.getElementById(id);
+let scene, filter, phase, progress, timer;
+let analysisOpen = false;
+let analysisState = 'complete';
+let analysisTimer;
+const rows = [
+  {type:'待定', time:'00:12.40 – 00:13.18', tone:'', label:'人物待确认'},
+  {type:'闪脸', time:'00:35.20 – 00:35.32', tone:'red', label:'手动标记为闪脸'}
+];
+const previous = {type:'无脸', time:'00:46.10 – 00:48.36', tone:'', label:'无脸 · 旧扫描候选'};
+const scanned = [
+  {type:'无脸', time:'00:46.10 – 00:48.36', tone:'', label:'无脸'},
+  {type:'运动模糊', time:'01:02.04 – 01:02.22', tone:'green', label:'已自动忽略'}
+];
+function renderAnalysis() {
+  $('analysis').setAttribute('aria-expanded', String(analysisOpen));
+  const card = $('analysis-card');
+  card.hidden = !analysisOpen;
+  const stage = scanStage();
+  const finished = stage.done && analysisState === 'complete';
+  $('analysis').textContent = finished ? '分析 · 已完成' : '分析';
+  const title = finished ? '分析完成' : '分析进度';
+  const person = analysisState === 'running' ? '正在匹配' : '已完成';
+  card.innerHTML = '<h3>' + title + ' · 主片.mp4</h3>'
+    + '<p class="muted">人物匹配 · ' + person + '<br>逐帧检查 · ' + stage.frames
+    + '<br>运动模糊复核 · ' + stage.blur + '</p>'
+    + (stage.action ? '<div class="actions"><button id="card-scan" class="primary">' + stage.action + '</button></div>' : '')
+    + (analysisState === 'complete' ? '<div class="metrics"><div><b>2 人</b><small>匹配人物</small></div><div><b>3 处</b><small>已自动补全</small></div><div><b>1 处</b><small>人物待定</small></div></div><div class="actions"><button id="to-review" class="primary">前往审阅</button>' + (finished ? '<button id="rerun" class="quiet">重新匹配人物</button>' : '') + '</div>' : '');
+  $('card-scan')?.addEventListener('click', startScan);
+  $('to-review')?.addEventListener('click', () => {
+    analysisOpen = false;
+    filter = '待定';
+    render();
+    document.querySelector('[data-filter="待定"]').focus();
+  });
+  $('rerun')?.addEventListener('click', () => {
+    analysisState = 'running';
+    renderAnalysis();
+    clearTimeout(analysisTimer);
+    analysisTimer = setTimeout(() => {
+      analysisState = 'complete';
+      renderAnalysis();
+    }, 1300);
+  });
+}
+function scanStage() {
+  if (!scenes[scene].needed) return {done:true, frames:'已完成', blur:'已完成'};
+  if (phase === 'complete') return {done:true, frames:'已完成', blur:'已完成'};
+  if (phase === 'blur') return {frames:'已完成', blur:'进行中', text:'正在复核运动模糊'};
+  if (phase === 'scanning') return {frames:progress + ' / 1200 帧', blur:'等待逐帧检查', text:'逐帧检查中 · ' + progress + ' / 1200 帧'};
+  if (phase === 'partial') return {frames:'已检查 600 / 1200 帧', blur:'等待逐帧检查', text:'逐帧检查已中断 · 已检查 600 / 1200 帧', action:'继续分析'};
+  return {frames:'待检查', blur:'等待逐帧检查', text:'已有旧扫描条目 · 待完成逐帧检查', action:'继续分析'};
+}
+function render() {
+  const source = scenes[scene];
+  $('reason').textContent = source.reason;
+  $('old').textContent = phase === 'absent'
+    ? '原交互会在这里显示「还没有做无脸扫描」，因为它对每个缺扫描缓存的素材都显示同一条提示。'
+    : phase === 'partial'
+    ? '原交互会说「无脸扫描还没跑完」，缺少素材名和继续扫描入口。'
+    : phase === 'complete' ? '逐帧检查和运动模糊复核都完成后，提示自动消失。' : '';
+  document.querySelectorAll('[data-scene]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.scene === scene)));
+  document.querySelectorAll('[data-filter]').forEach(button => button.setAttribute('aria-pressed', String(button.dataset.filter === filter)));
+  const stage = scanStage();
+  const notice = stage.text ? '<div class="notice"><span><strong>' + source.name + '</strong> · ' + stage.text + '</span>'
+    + (stage.action ? '<button id="start-scan">' + stage.action + '</button>' : '') + '</div>' : '';
+  $('scan-status').innerHTML = notice;
+  $('start-scan')?.addEventListener('click', startScan);
+  const shown = (stage.done ? [...rows, ...scanned] : [...rows, previous]).filter(row => row.type === filter);
+  $('items').innerHTML = shown.map(row => '<div class="item"><span><i aria-hidden="true" class="dot '
+    + row.tone + '"></i>' + row.label + '</span><time>' + row.time + '</time></div>').join('')
+    || '<p class="muted">暂无' + filter + '条目</p>';
+  renderAnalysis();
+}
+function startScan() {
+  phase = 'scanning';
+  render();
+  timer = setInterval(() => {
+    progress = Math.min(1200, progress + 200);
+    if (progress === 1200) {
+      clearInterval(timer);
+      phase = 'blur';
+      timer = setTimeout(() => {
+        scene = 'complete';
+        phase = 'complete';
+        render();
+      }, 750);
+    }
+    render();
+  }, 280);
+}
+function setScene(next) {
+  clearInterval(timer);
+  clearTimeout(timer);
+  scene = next;
+  phase = scenes[next].state;
+  progress = phase === 'partial' ? 600 : 0;
+  filter = phase === 'complete' ? '运动模糊' : next === 'original' ? '待定' : '无脸';
+  render();
+}
+$('analysis').addEventListener('click', () => {
+  analysisOpen = !analysisOpen;
+  renderAnalysis();
+});
+document.querySelectorAll('[data-scene]').forEach(button => button.addEventListener('click', () => setScene(button.dataset.scene)));
+document.querySelectorAll('[data-filter]').forEach(button => button.addEventListener('click', () => {
+  filter = button.dataset.filter;
+  render();
+}));
+setScene('missing');
+</script>
+</body></html>

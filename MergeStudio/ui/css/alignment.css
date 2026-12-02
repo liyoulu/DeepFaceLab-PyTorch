@@ -1,0 +1,6 @@
+.alignment-dialog { width: min(880px, 94vw); max-width: 94vw; }
+.alignment-dialog canvas { display: block; max-width: 100%; max-height: 55vh; margin: 12px auto; touch-action: none; cursor: crosshair; }
+.alignment-dialog canvas:focus-visible { outline: 2px solid var(--accent); }
+.alignment-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; justify-content: space-between; }
+.alignment-actions label { display: flex; align-items: center; gap: 8px; font-size: var(--fs-1); }
+.alignment-actions input { width: 64px; min-height: 36px; background: var(--card); color: var(--ink); border: 1px solid var(--hairline); border-radius: var(--r-1); font-size: var(--fs-1); }

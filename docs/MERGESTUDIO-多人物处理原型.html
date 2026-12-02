@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>多人物处理 · 交互原型</title>
+<link rel="stylesheet" href="../assets/ui-kit.css">
+<style>
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--page); color:var(--ink); font-family:var(--font,system-ui); }
+  main { width:min(1040px,calc(100% - 36px)); margin:clamp(24px,5vw,64px) auto; }
+  h1,h2,p { margin:0; }
+  h1 { font-size:clamp(28px,5vw,42px); line-height:1.2; }
+  h2 { font-size:16px; }
+  .intro,.sub,.meta { color:var(--ink-2); line-height:1.5; }
+  .intro { margin:10px 0 24px; }
+  .workspace { display:grid; grid-template-columns:minmax(0,1fr) minmax(230px,30%); border:1px solid var(--rim); border-radius:var(--r-3); background:var(--card); }
+  .toolbar { grid-column:1/-1; display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 14px; border-bottom:1px solid var(--rim); }
+  .toolbar-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .btn.outline { border:1px solid var(--hairline-strong); background:var(--hover); }
+  .btn.outline:hover { background:var(--hover-strong); }
+  .btn.outline:disabled { color:var(--ink-3); border-color:var(--hairline); }
+  .screen { min-width:0; padding:14px; }
+  .scene { min-height:260px; display:grid; align-items:center; padding:16px; border-radius:var(--r-2); background:var(--inset); }
+  .faces { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .face { display:grid; justify-items:center; gap:8px; width:100%; min-width:0; min-height:146px; padding:12px 4px; border:1px solid var(--hairline-strong); border-radius:var(--r-2); background:var(--card); color:var(--ink); font:inherit; cursor:pointer; }
+  .face:hover,.face[aria-expanded=true] { border-color:var(--accent); background:var(--hover); }
+  .avatar { width:50px; height:58px; display:grid; place-items:center; border:1px solid var(--hairline-strong); border-radius:var(--r-2); background:var(--fill); color:var(--ink); font-size:18px; }
+  .label { text-align:center; font-size:14px; }
+  .meta { font-size:12px; text-align:center; }
+  .panel { display:flex; flex-direction:column; gap:12px; min-width:0; padding:16px; border-left:1px solid var(--rim); }
+  .people { display:grid; gap:8px; }
+  .person { position:relative; display:grid; gap:8px; padding:10px; border:1px solid var(--rim); border-radius:var(--r-1); }
+  .person-head { display:grid; grid-template-columns:28px minmax(0,1fr) auto; gap:8px; align-items:center; }
+  .person-mark { display:grid; place-items:center; width:28px; height:28px; border-radius:var(--r-1); background:var(--fill); }
+  .person-head strong { overflow-wrap:anywhere; }
+  .person .btn { height:30px; padding:0 8px; }
+  .person-actions { display:flex; flex-wrap:wrap; align-items:center; gap:6px; padding-left:36px; }
+  .person-actions .meta { text-align:left; }
+  .person-name { display:flex; align-items:center; gap:6px; min-width:0; }
+  .person-issue-dot { flex:none; width:7px; height:7px; border-radius:50%; background:var(--caution); }
+  .person-jump { position:absolute; inset:0; width:100%; padding:0; border:0; border-radius:inherit; background:transparent; cursor:pointer; }
+  .person-jump:hover { box-shadow:inset 0 0 0 1px var(--hairline-strong); }
+  .person-jump:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+  .person .btn { position:relative; z-index:1; }
+  .feedback { margin-top:10px; min-height:24px; color:var(--ink-2); line-height:1.5; }
+  #options { position:fixed; inset:var(--top,0) auto auto var(--left,0); margin:0; width:min(296px,calc(100vw - 24px)); max-height:var(--available,calc(100dvh - 24px)); overflow:auto; padding:12px; background:var(--panel); color:var(--ink); border:1px solid var(--hairline-strong); border-radius:var(--r-2); box-shadow:var(--shadow-float); }
+  .option-group { display:grid; gap:6px; margin-top:10px; }
+  .option-group .btn { width:100%; justify-content:space-between; text-align:left; }
+  .option-group .current { color:var(--ink-2); font-size:12px; }
+  .option-group .sub { font-size:12px; }
+  .caption { margin-top:14px; color:var(--ink-2); }
+  @media(max-width:640px) { .workspace { grid-template-columns:minmax(0,1fr); } .panel { border-left:0; border-top:1px solid var(--rim); } .scene { min-height:200px; padding:8px; } .faces { gap:6px; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>多人物处理 · 交互原型</h1>
+  <p class="intro">从右侧直接改模型、补参考脸或处理待检查项。</p>
+  <div class="workspace">
+    <header class="toolbar"><strong>项目预览</strong><div class="toolbar-actions"><button id="scene-switch" type="button" class="btn outline" aria-pressed="false">切到侧脸</button><button id="undo" type="button" class="btn outline" disabled>撤销</button><button id="reset" type="button" class="btn outline">重置示例</button></div></header>
+    <section class="screen" aria-label="可点击的人脸预览">
+      <div class="scene"><div class="faces" id="faces"></div></div>
+      <p id="feedback" class="feedback" role="status">试试点右侧林的「模型 A」，或点击林的卡片跳到待检查的侧脸。</p>
+    </section>
+    <aside class="panel"><h2>多人物处理</h2><div class="people" id="people"></div><p class="sub">未指定的人默认保留原画。</p></aside>
+  </div>
+  <p class="caption">模型绑定应用于此人物在项目里的所有出镜。这里使用示例人物和模型，不会改动编辑器数据。</p>
+</main>
+<div id="options" popover="auto" role="region" aria-labelledby="menu-title"><h2 id="menu-title"></h2><p id="menu-note" class="sub"></p><div id="models" class="option-group"></div><div id="references" class="option-group"></div></div>
+<script>
+const sourceFaces = [
+  { id:'lin', mark:'林', label:'林 · 已识别' },
+  { id:'guest', mark:'新', label:'新人物' },
+  { id:'side', mark:'侧', label:'侧脸 · 待归属' }
+];
+const models = ['模型 A', '模型 B'];
+const initial = { links:{lin:'lin'}, people:[{id:'lin', name:'林', model:'模型 A', references:1}] };
+let state = structuredClone(initial), history = [], selected = null, sideView = false;
+const $ = id => document.getElementById(id);
+const menu = $('options');
+const personFor = face => state.people.find(person => person.id === state.links[face.id]);
+function element(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+function render() {
+  $('undo').disabled = history.length === 0;
+  $('people').replaceChildren(...state.people.map(person => {
+    const row = element('div','person');
+    const head = element('div','person-head');
+    const modelButton = element('button','btn outline',person.model || '保留原画');
+    modelButton.type = 'button';
+    modelButton.dataset.modelFor = person.id;
+    modelButton.setAttribute('aria-label',`${person.name}的处理方式：${person.model || '保留原画'}`);
+    modelButton.setAttribute('aria-controls','options');
+    modelButton.setAttribute('aria-expanded','false');
+    modelButton.onclick = () => openMenu(null,modelButton,person);
+    const name = element('div','person-name');
+    name.append(element('strong','',person.name));
+    head.append(element('span','person-mark',person.name[0]), name, modelButton);
+    const actions = element('div','person-actions');
+    actions.append(element('span','meta',`${person.references} 张参考脸`));
+    const side = sourceFaces[2];
+    const needsReview = person.id === 'lin' && !personFor(side);
+    if (sideView && !personFor(side)) {
+      const add = element('button','btn outline','补当前脸');
+      add.type = 'button';
+      add.onclick = () => addReference(person,side);
+      actions.append(add);
+    }
+    if (needsReview) {
+      const dot = element('span','person-issue-dot');
+      dot.setAttribute('role','img');
+      dot.setAttribute('aria-label','1 处待检查');
+      name.append(dot);
+    }
+    if (needsReview && !sideView) {
+      const jump = element('button','person-jump');
+      jump.type = 'button';
+      jump.setAttribute('aria-label',`${person.name}有 1 处待检查，点击定位`);
+      jump.onclick = () => {
+        sideView = true;
+        render();
+        $('faces').querySelector('[data-face="side"]')?.focus({preventScroll:true});
+        $('feedback').textContent = '已定位到待检查的侧脸。确认是林后，点右侧「补当前脸」。';
+      };
+      row.append(jump);
+    }
+    row.append(head,actions);
+    return row;
+  }));
+  const visibleFaces = sideView ? sourceFaces.slice(2) : sourceFaces.slice(0,2);
+  $('scene-switch').textContent = sideView ? '回到多人画面' : '切到侧脸';
+  $('scene-switch').setAttribute('aria-pressed',String(sideView));
+  $('faces').replaceChildren(...visibleFaces.map(face => {
+    const person = personFor(face);
+    const button = element('button','face');
+    button.type = 'button';
+    button.dataset.face = face.id;
+    button.setAttribute('aria-controls','options');
+    button.setAttribute('aria-expanded','false');
+    button.append(element('span','avatar',face.mark),element('strong','label',person && face.id !== 'lin' ? person.name : face.label),element('span','meta',person?.model || '保留原画'));
+    button.onclick = () => openMenu(face,button);
+    return button;
+  }));
+}
+function position(anchor) {
+  const box = anchor.getBoundingClientRect();
+  const width = Math.min(296,innerWidth-24);
+  const left = Math.max(12,Math.min(box.left,innerWidth-width-12));
+  const below = innerHeight-box.bottom-20, above = box.top-20;
+  menu.style.setProperty('--left',left+'px');
+  menu.style.setProperty('--available',Math.max(below,above)+'px');
+  const top = below >= Math.min(menu.scrollHeight,220) || below >= above ? box.bottom+8 : Math.max(12,box.top-menu.offsetHeight-8);
+  menu.style.setProperty('--top',top+'px');
+}
+function choice(label, selected, action) {
+  const button = element('button','btn outline',label);
+  button.type = 'button';
+  if (selected) button.append(element('span','current','✓ 当前'));
+  button.disabled = selected;
+  button.onclick = action;
+  return button;
+}
+function commit(change, message) {
+  const previous = selected?.face?.id, modelFor = selected?.anchor.dataset.modelFor;
+  history.push(structuredClone(state));
+  change();
+  menu.hidePopover();
+  render();
+  if (previous) $('faces').querySelector(`[data-face="${previous}"]`)?.focus({preventScroll:true});
+  else if (modelFor) $('people').querySelector(`[data-model-for="${modelFor}"]`)?.focus({preventScroll:true});
+  $('feedback').textContent = message;
+}
+function addReference(target, face) {
+  commit(() => { target.references++; state.links[face.id] = target.id; },
+    `已补充 ${target.name} 的参考脸，沿用${target.model ? ' ' + target.model : '保留原画'}。`);
+}
+function openMenu(face, anchor, sidebarPerson = null) {
+  if (selected?.anchor === anchor && menu.matches(':popover-open')) { menu.hidePopover(); return; }
+  if (menu.matches(':popover-open')) menu.hidePopover();
+  selected = {face,anchor};
+  const person = sidebarPerson || personFor(face);
+  $('menu-title').textContent = person?.name || face.label;
+  $('menu-note').textContent = '模型用于此人物的所有出镜';
+  $('models').replaceChildren(...[...models,'保留原画'].map(model => {
+    const modelId = model === '保留原画' ? '' : model;
+    return choice(model, (person?.model || '') === modelId, () => commit(() => {
+      const current = sidebarPerson || personFor(face);
+      if (current) current.model = modelId;
+      else {
+        state.people.push({id:face.id, name:face.id === 'guest' ? '人物 2' : '侧脸人物', model:modelId, references:1});
+        state.links[face.id] = face.id;
+      }
+    }, modelId ? `已分配 ${modelId}，可撤销。` : '已设为保留原画，可撤销。'));
+  }));
+  $('references').replaceChildren();
+  if (!person && state.people.length) {
+    $('references').append(element('p','sub','补充参考脸 · 沿用已有角色的模型'));
+    for (const target of state.people) {
+      $('references').append(choice(`补给 ${target.name}`,false,() => addReference(target,face)));
+    }
+  }
+  menu.showPopover({source:anchor});
+  anchor.setAttribute('aria-expanded','true');
+  position(anchor);
+}
+menu.addEventListener('toggle', () => {
+  if (!menu.matches(':popover-open') && selected) {
+    selected.anchor.setAttribute('aria-expanded','false');
+    selected = null;
+  }
+});
+window.addEventListener('resize',() => { if (selected && menu.matches(':popover-open')) position(selected.anchor); });
+function undoChange() {
+  if (!history.length) return;
+  menu.hidePopover();
+  state = history.pop();
+  render();
+  $('feedback').textContent = '已撤销上一次操作。';
+}
+$('undo').onclick = undoChange;
+$('scene-switch').onclick = () => {
+  menu.hidePopover(); sideView = !sideView; render();
+  $('feedback').textContent = sideView ? '点侧脸，再选「补给 林」，即可沿用林原先的模型。' : '已回到多人画面。';
+};
+$('reset').onclick = () => { menu.hidePopover(); state = structuredClone(initial); history = []; sideView = false; render(); $('feedback').textContent = '已重置示例。'; };
+document.addEventListener('keydown', event => {
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === 'z' && history.length) { event.preventDefault(); undoChange(); }
+});
+render();
+</script>
+</body>
+</html>

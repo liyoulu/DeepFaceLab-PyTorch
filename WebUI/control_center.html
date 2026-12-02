@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>大变控制中心</title><link rel="stylesheet" href="/ui-kit.css"><style>
+body{font-family:var(--font);background:var(--page)}
+header,main{max-width:1120px;margin:auto;padding:var(--sp-3)}
+header{display:flex;align-items:center;gap:var(--sp-4);padding-top:var(--sp-6);padding-bottom:var(--sp-4)}
+h1{font-size:var(--fs-4);font-weight:var(--w-strong);margin:0}
+header p{color:var(--ink-2);margin:var(--sp-2) 0 0;line-height:1.6}header button{margin-left:auto}
+#services{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-3)}
+.service{display:flex;flex-direction:column;align-items:stretch;gap:var(--sp-3);min-width:0;padding:var(--sp-3);background:var(--card);border-radius:var(--r-4)}
+.service h2{font-size:var(--fs-3);font-weight:var(--w-med);margin:0 0 var(--sp-2)}
+.service p,.hint{color:var(--ink-2);font-size:var(--fs-1);line-height:1.6;margin:0}
+.service-identity{min-height:72px}.state{color:var(--ink);font-size:var(--fs-1);line-height:1.65;min-height:66px}
+.state>div{display:flex;align-items:center;gap:var(--sp-2)}
+.state>div::before{content:"";width:6px;height:6px;flex:none;border-radius:var(--r-pill);background:var(--ink-3)}
+.service[data-state=ready] .state>div::before{background:var(--accent)}
+.service[data-state=starting] .state,.service[data-state=stopping] .state{color:var(--accent)}
+.actions{display:flex;gap:var(--sp-2);flex-wrap:wrap;margin-top:auto}
+.service details{border-top:1px solid var(--hairline);padding-top:var(--sp-3)}
+summary{cursor:pointer;color:var(--ink-2);font-size:var(--fs-1)}
+pre{font:var(--w-reg) var(--fs-1)/1.65 var(--font-num);max-height:300px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--inset);padding:var(--sp-3);border-radius:var(--r-2);user-select:text}
+.directory{display:flex;align-items:center;gap:var(--sp-3);flex-wrap:wrap;padding:var(--sp-3);background:var(--card);border-radius:var(--r-4);margin-bottom:var(--sp-3)}
+.directory input{flex:1;min-width:180px}.hint{padding-top:var(--sp-3)}
+#notice:empty{display:none}
+#notice{min-height:24px;margin:0 0 var(--sp-3);color:var(--ink-2);font-size:var(--fs-1)}
+button,a.btn{white-space:nowrap}
+@media(max-width:600px){#services{grid-template-columns:minmax(0,1fr)}header{align-items:flex-start}h1{font-size:var(--fs-3)}.service-identity,.state{min-height:0}}
+@media(prefers-reduced-motion:no-preference){.service{animation:ui-enter var(--t-pop) var(--ease-out)}}
+</style></head><body><header><div><h1>大变控制中心</h1><p id="summary">正在检查本机服务…</p></div><button class="btn" id="refresh">刷新状态</button></header><main><div class="directory"><label for="root">相册目录</label><input id="root" class="field" placeholder="首次启动相册时填写已存在的目录"><button class="btn" id="remember-root">记住目录</button></div><p id="notice" role="status"></p><section id="services" aria-label="本机工具"></section><p class="hint">关闭网页会保留服务与训练。停止“训练监控”只停止独立界面。训练的保存与结束，请进入看板明确操作。</p><p class="hint">首次接入的外部服务仅提供打开；遮罩服务暂不提供停止，避免丢失未确认保存的标注。</p></main><script>
+const sessionToken='__SESSION_TOKEN__';
+// 侧边栏已经不需要这个页面做中转（各页后端自己 /api/ui-launch），
+// 这里只保留本页自己的启停与状态。
+{
+const waitingFor=new URLSearchParams(location.search).get('waiting');
+const names={stopped:'未启动',starting:'正在启动',ready:'已就绪',stopping:'正在停止',failed:'启动失败',unresponsive:'服务未响应',conflict:'端口冲突'};
+const root=document.getElementById('root');root.value=localStorage.getItem('dfl-gallery-root')||'';
+document.getElementById('remember-root').onclick=()=>{localStorage.setItem('dfl-gallery-root',root.value);document.getElementById('notice').textContent='相册目录已记住';};
+let rows=[],pending=new Set(),opening=new Map(),busy=false;
+function el(tag,text,cls){const node=document.createElement(tag);if(text)node.textContent=text;if(cls)node.className=cls;return node;}
+function render(){
+ if(waitingFor){const row=rows.find(r=>r.id===waitingFor);document.querySelector('main').hidden=true;document.querySelector('h1').textContent=row?'正在启动'+row.name:'正在等待工具';document.getElementById('summary').textContent=row?(row.lifecycle==='failed'||row.lifecycle==='conflict'?row.message:'服务就绪后自动打开；关闭此页不会结束后台任务。'):'正在检查服务';if(row&&row.lifecycle==='ready')location.replace(row.url);return;}
+ const host=document.getElementById('services');
+ rows.forEach(row=>{let section=document.getElementById('service-'+row.id);if(!section){section=el('article',null,'service');section.id='service-'+row.id;host.append(section);}var signature=JSON.stringify([row,pending.has(row.id)]);if(section.dataset.signature===signature)return;section.dataset.signature=signature;section.dataset.state=row.lifecycle;
+ const identity=el('div',null,'service-identity');identity.append(el('h2',row.name),el('p',row.detail));const status=el('div',null,'state');status.append(el('div',names[row.lifecycle]||'未知'),el('p',row.message||(row.activity==='busy'?'正在处理任务':row.ownership==='managed'?'本次中心启动':row.lifecycle==='ready'?'外部启动':'')));
+ const actions=el('div',null,'actions');
+ if(row.lifecycle==='ready'){const open=el('a','打开','btn btn--primary');open.href=row.url;open.target='_blank';open.rel='noopener';actions.append(open);if(opening.has(row.id)){const tab=opening.get(row.id);if(tab&&!tab.closed)tab.location=row.url;opening.delete(row.id);document.getElementById('notice').textContent=row.name+'已就绪';}}
+ else if(['stopped','failed'].includes(row.lifecycle)){const start=el('button','启动并打开','btn btn--primary');start.disabled=pending.has(row.id);start.onclick=()=>act(row.id,'start');actions.append(start);if(opening.has(row.id)&&row.lifecycle==='failed'){const tab=opening.get(row.id);if(tab&&!tab.closed)tab.close();opening.delete(row.id);}}
+ else{const wait=el('span',names[row.lifecycle]||'等待状态');actions.append(wait);}
+ if(row.can_stop){const stop=el('button','停止服务','btn btn--quiet');stop.disabled=pending.has(row.id);stop.onclick=()=>act(row.id,'stop');actions.append(stop);}
+ section.replaceChildren(identity,status,actions);
+ if(['failed','unresponsive','conflict'].includes(row.lifecycle)){const log=el('button','查看日志','btn btn--quiet');log.onclick=async()=>{try{const r=await fetch('/api/log/'+row.id);if(!r.ok)throw new Error();const d=await r.json();section.querySelector('pre')?.remove();section.append(el('pre',d.text));}catch(_){document.getElementById('notice').textContent='读取日志失败，请重试';}};section.append(log);}
+ });document.getElementById('summary').textContent=rows.filter(r=>r.lifecycle==='ready').length+' 个工具已就绪 · 按需启动，保留现有训练';}
+async function refresh(){if(busy||document.hidden)return;busy=true;try{const r=await fetch('/api/services');if(!r.ok)throw new Error();rows=await r.json();render();}catch(_){document.getElementById('notice').textContent='控制中心连接中断，保留最后状态，请重试';}finally{busy=false;}}
+async function act(id,action){
+ if(action==='start'){const tab=window.open('/?waiting='+id,'_blank');if(tab)opening.set(id,tab);}
+ pending.add(id);render();try{const r=await fetch('/api/service/'+id+'/'+action,{method:'POST',headers:{'Content-Type':'application/json','X-Control-Token':sessionToken},body:JSON.stringify({root:root.value})});const d=await r.json();if(!r.ok)throw new Error(d.error);document.getElementById('notice').textContent=action==='start'?'启动请求已受理，就绪后可打开':'停止请求已受理，等待进程退出';}catch(e){const tab=opening.get(id);if(tab&&!tab.closed)tab.close();opening.delete(id);document.getElementById('notice').textContent=e.message;}finally{pending.delete(id);await refresh();}}
+document.getElementById('refresh').onclick=refresh;document.addEventListener('visibilitychange',refresh);setInterval(refresh,3000);refresh();
+}
+</script></body></html>

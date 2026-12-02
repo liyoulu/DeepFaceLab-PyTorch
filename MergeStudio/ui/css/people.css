@@ -1,0 +1,237 @@
+/* Identity annotations belong to each video clip. Only unresolved work is tinted. */
+.track--faces[hidden],#timeline-legend {display:none}
+#preview-person-boxes {position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:5}
+.preview-person-box {position:absolute;padding:0;border:2px solid currentColor;background:transparent;color:var(--ink-2);cursor:pointer;pointer-events:auto}
+.preview-person-box.is-bound {color:oklch(72% .15 var(--person-hue))}
+/* 悬停只换成片段选定的黄色描边，不加粗，避免人脸框突然变粗挤占判断。 */
+.preview-person-box:hover {border-color:var(--warn-marquee)}
+.preview-person-box:focus-visible {border-width:3px}
+.preview-person-box span {position:absolute;top:0;left:0;max-width:calc(100vw - 24px);padding:2px 5px;background:var(--card);font-size:var(--fs-1);white-space:nowrap}
+.preview-person-menu {box-sizing:border-box;width:min(228px,calc(100vw - 16px));min-width:0}
+.preview-person-menu .menu__item {width:100%;border:0;background:transparent;color:inherit;font-family:inherit;text-align:left}
+.preview-person-menu .menu__item:hover:enabled {background:var(--hover)}
+.preview-person-menu .menu__item:disabled {cursor:default}
+.preview-person-menu .menu__item[aria-current="true"]::after {content:"";width:14px;height:14px;margin-left:auto;flex:none;background:currentColor;mask:var(--icon-check) center / contain no-repeat}
+.track.track--faces {height:calc(var(--person-lanes, 1) * 10px + 9px)}
+.person-lane-mark {
+  position:absolute;
+  top:calc(var(--person-lane) * 10px + 1px);
+  height:7px;
+  padding:0;
+  border:0;
+  cursor:pointer;
+  background:oklch(72% .15 var(--person-hue));
+}
+.person-lane-mark::before {
+  content:"";
+  position:absolute;
+  inset:-8px 0;
+}
+.person-lane-mark.is-highlighted,
+.person-lane-mark:hover,
+.person-lane-mark:focus-visible {background:oklch(86% .15 var(--person-hue))}
+#track-faces .analysis-segment {display:none}
+.identity-advanced {padding:var(--sp-3);border-top:1px solid var(--hairline);color:var(--ink-2)}
+.identity-advanced summary {cursor:pointer;color:var(--ink)}
+.person-candidate {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--sp-2);width:100%}
+.person-candidate .select {width:100%;min-width:0}
+#asset-inspector label {display:grid;gap:var(--sp-2)}
+#asset-inspector .select {width:100%;min-width:0}
+#asset-inspector p {overflow-wrap:anywhere}
+
+.auto-identity {border-top:1px solid var(--hairline);padding:var(--sp-3);color:var(--ink-2)}
+.auto-identity[hidden],.auto-identity [hidden] {display:none}
+.project-asset {display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:var(--sp-1);padding:var(--sp-1)}
+.project-asset>button:first-child {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;justify-content:flex-start}
+.project-actions {display:flex;flex-wrap:wrap;gap:var(--sp-2);margin:var(--sp-3) 0}
+#project-title {max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#project-save-state {color:var(--ink-2);font-size:var(--fs-1)}
+#project-list {display:grid;gap:var(--sp-2);max-height:35vh;overflow:auto}
+.project-dialog [hidden] {display:none}
+.project-dialog label {display:grid;gap:var(--sp-2)}
+.project-dialog p {overflow-wrap:anywhere}
+@media(max-width:1100px) {#project-save-state {display:none}#project-title {max-width:100px}}
+.auto-identity p {overflow-wrap:anywhere}
+#auto-review-images {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:var(--sp-2)}
+#auto-review-images figure {margin:0;min-width:0}
+#auto-review-images img {width:100%;aspect-ratio:1;object-fit:contain;background:var(--inset)}
+#auto-review-images figcaption {font-size:var(--fs-1);overflow-wrap:anywhere}
+.auto-review-actions {display:flex;gap:var(--sp-2);align-items:center}
+.auto-review-actions #auto-review-title {flex:1;text-align:center;font-weight:600;color:var(--ink);min-width:0;overflow-wrap:anywhere}
+#auto-review-candidates .chip {max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#auto-review-person {min-width:0;flex:1;max-width:100%}
+.auto-person-issues {margin-top:var(--sp-1);font-size:var(--fs-1)}
+/* 候选框画在图上：只给"帧 106"看不出选的是哪一张，尤其是同帧多脸（分屏/拼贴）。 */
+#auto-review-images .auto-review-frame {position:relative}
+#auto-review-images .auto-review-frame img {width:100%;height:auto;aspect-ratio:auto;object-fit:fill}
+.auto-review-box {position:absolute;box-sizing:border-box;padding:0;border:2px solid var(--caution);background:transparent;border-radius:var(--r-0);cursor:pointer;min-width:0;min-height:0}
+.auto-review-box[aria-pressed="true"] {border-color:var(--accent);background:var(--accent-soft)}
+.auto-review-box:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+/* 问题轴：独立一行，只在检查完成且仍有待复核位置时出现（空则整行消失）。
+   caution=需要你决定（未认/歧义/待定），error=系统做不到（对齐/未检出/未完成）。 */
+.track--issues {height:32px;margin-top:4px;border-bottom:0;background:transparent}
+.track--issues[hidden] {display:none}
+#issue-overlay {position:absolute;inset:0}
+.identity-review-range {position:absolute;top:4px;height:22px;padding:0;border:0;border-radius:var(--r-1);background:var(--caution);cursor:pointer;overflow:hidden;text-align:left;opacity:.62;transition:opacity var(--t-pop,120ms) var(--ease-out,ease)}
+.identity-review-range:hover {opacity:1}
+.identity-review-range[data-kind="error"] {background:var(--error);opacity:.62}
+.identity-review-range:focus-visible {outline:2px solid var(--accent);outline-offset:-2px}
+/* 轨道右端共用一个任务状态位置。 */
+.cut-tools__status {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  min-width: 0;
+  font: var(--w-reg) var(--fs-1) / var(--lh) var(--font);
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+#timeline-task-status, #no-face-scan-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--sp-1);
+  min-height: var(--hit-bar);
+}
+#timeline-task-status [hidden], #timeline-task-status[hidden] { display: none; }
+#timeline-task-status button {
+  min-height: var(--hit-bar);
+  padding: 0 var(--sp-2);
+  border: 0;
+  background: var(--secondary-action);
+  color: var(--ink);
+  font: inherit;
+}
+#timeline-task-status button:hover { background: var(--secondary-action-hover); }
+#timeline-task-status button.is-cancel {
+  color: var(--ink);
+  font-size: var(--fs-dense);
+}
+#timeline-task-status button.is-cancel:hover,
+#timeline-task-status button.is-cancel:focus-visible { color: var(--ink); }
+#timeline-task-status { gap: var(--sp-2); }
+/* 无脸扫描：环形指示符（约 3/4 亮弧 + 暗底环），替代百分比 */
+#no-face-scan-bar[hidden], #no-face-scan-ring[hidden] { display: none; }
+#no-face-scan-ring {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  box-sizing: border-box;
+  border: 2px solid var(--hairline-strong);
+  border-top-color: var(--ink);
+  border-right-color: var(--ink);
+  border-radius: 50%;
+}
+@media(prefers-reduced-motion:no-preference) { #no-face-scan-ring { animation: media-loading-spin .8s linear infinite; } }
+.analysis-segment { z-index:2;pointer-events:none;top:0;height:var(--sp-1); }
+
+/* 人物识别与进度紧随帧数区，点击仍可取消。 */
+#timeline { position:relative; }
+
+/* The edit bar spans the workspace; playback still follows the preview width. */
+#edit-bar {container:merge-edit / inline-size}
+#playback-bar {container:merge-playback / inline-size}
+@container merge-edit (max-width:560px) {
+  #frame-jumper {gap:var(--sp-1);padding-inline:var(--sp-2)}
+  .frame-jumper__input {padding-inline:var(--sp-1)}
+  .frame-jumper__input input {width:5ch}
+}
+@container merge-playback (max-width:560px) {
+  #timecode {margin-right:0}
+}
+
+.cut-tools {flex-wrap:wrap}
+.identity-task {display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp-2);flex-basis:100%;min-width:0;border-bottom:1px solid var(--hairline);padding-bottom:var(--sp-2);margin-bottom:var(--sp-2)}
+.identity-task[hidden] {display:none}
+.identity-task [hidden],#insp-review [hidden] {display:none}
+.identity-task #auto-identity-status {color:var(--ink-2);font-size:var(--fs-1);overflow-wrap:anywhere;min-width:0}
+.identity-task-more {position:relative;margin-left:auto;font-size:var(--fs-1)}
+.identity-task-more summary {cursor:pointer;min-height:36px;display:flex;align-items:center;padding:0 var(--sp-2)}
+.identity-task-more[open] {background:var(--card);border-radius:var(--r-1)}
+.review-heading {display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2)}
+#insp-review {padding:var(--sp-3);overflow-wrap:anywhere}
+#insp-review>p {margin:var(--sp-3) 0}
+#insp-review .kicker {padding:0;margin:0}
+#review-face-actions {display:flex;gap:var(--sp-2);padding:var(--sp-2) 0}
+#review-face-actions .select {flex:1;min-width:0}
+#review-face-actions .btn {white-space:nowrap}
+#auto-review-original {margin:var(--sp-3) 0;white-space:normal}
+#review-index {border-top:1px solid var(--hairline);padding-top:var(--sp-3)}
+#review-index summary {cursor:pointer;min-height:36px;display:flex;align-items:center}
+#review-index label {display:flex;align-items:center;gap:var(--sp-2);margin:var(--sp-2) 0}
+.review-index-row {display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:var(--sp-2);border-bottom:1px solid var(--hairline)}
+.review-index-row>button {justify-content:flex-start;white-space:normal;text-align:left;min-width:0}
+.review-index-row>button[aria-pressed=true],.review-candidates button[aria-pressed=true] {background:var(--accent-soft);outline:1px solid var(--accent)}
+.review-candidates {display:flex;flex-direction:column;gap:var(--sp-2)}
+.review-candidates button {white-space:normal;text-align:left;justify-content:flex-start}
+#review-event-list {max-height:35vh;overflow:auto}
+.review-context-frame {display:grid;gap:var(--sp-1);background:var(--secondary-action);border:0;border-radius:var(--r-1);padding:0;color:var(--ink);font:inherit;font-size:var(--fs-1);cursor:pointer;min-width:0;overflow:hidden}
+.review-context-frame:hover {background:var(--secondary-action-hover)}
+.review-context-frame:focus-visible {outline:2px solid var(--accent)}
+#auto-review-images .review-context-frame img {width:100%;height:auto;aspect-ratio:auto}
+#review-preview-boxes {position:absolute;inset:0;pointer-events:none;z-index:5}
+#review-preview-boxes[hidden] {display:none}
+.review-preview-box {position:absolute;pointer-events:auto;cursor:pointer;padding:0;min-width:0;min-height:0;border:2px solid var(--caution);border-radius:var(--r-0);background:transparent}
+.review-preview-box[aria-pressed=true] {border-color:var(--accent);background:var(--accent-soft)}
+.review-preview-box:focus-visible {outline:2px solid var(--accent);outline-offset:2px}
+
+.people-setup {margin:var(--sp-3);color:var(--ink-2);font-size:var(--fs-1);line-height:1.6;overflow-wrap:anywhere}
+
+#face-db-count[hidden] {display:none}
+/* TipKit-style teaching bubble: title, short copy and a single close control. */
+#new-user-guide {position:fixed;inset:auto;margin:0;padding:0;width:340px;max-width:calc(100vw - 24px);overflow:visible;background:transparent;border:0;color:var(--ink);font-size:var(--fs-1);z-index:880;box-sizing:border-box}
+#new-user-guide[hidden] {display:none}
+#guide-surface {position:relative;padding:var(--sp-3) var(--sp-4);background:var(--panel);border:1px solid var(--hairline);border-radius:var(--r-3);box-shadow:var(--shadow-knob);box-sizing:border-box}
+#guide-arrow {position:absolute;width:12px;height:12px;transform:rotate(45deg);background:var(--panel);border:1px solid var(--hairline);border-radius:var(--r-0)}
+#guide-title {display:block;padding-right:var(--sp-6);font-size:var(--fs-2);font-weight:600;line-height:1.4}
+#guide-detail {margin:var(--sp-1) 0 0;color:var(--ink-2);font-size:var(--fs-1);line-height:1.5;overflow-wrap:anywhere}
+#guide-skip {position:absolute;top:var(--sp-2);right:var(--sp-2);display:flex;align-items:center;justify-content:center;width:28px;height:28px;min-width:0;padding:0;border:0;border-radius:var(--r-1);background:transparent;color:var(--ink-3);cursor:pointer}
+#guide-skip:hover {background:var(--hover);color:var(--ink)}
+#guide-skip:focus-visible {outline:2px solid var(--accent);outline-offset:1px}
+#guide-skip svg {width:14px;height:14px}
+#guide-restart {margin-top:var(--sp-2)}
+
+/* 体检候选卡：主要人物（导入即体检 → 点模型自动绑定） */
+.identity-candidate {margin-top:var(--sp-2);padding:var(--sp-2);border:1px solid var(--hairline);border-radius:var(--r-2)}
+.identity-candidate__thumb {width:72px;height:72px;object-fit:cover;border-radius:var(--r-1);background:var(--hover)}
+.identity-candidate .person-card__label {font-size:var(--fs-1);color:var(--ink-2);line-height:1.5}
+
+
+/* 时间轴复核决策条：点标记就地弹出，不再整栏接管检查器 */
+#review-pop {position:absolute;z-index:60;display:flex;flex-direction:column;gap:var(--sp-2);width:min(360px,92%);padding:var(--sp-2);border-radius:var(--r-2);background:var(--panel);box-shadow:var(--shadow-float);border:1px solid var(--hairline)}
+#review-pop[hidden] {display:none}
+#review-pop .rp-head {display:flex;align-items:center;gap:var(--sp-2)}
+#review-pop #rp-title {flex:1;text-align:center;font-weight:600;font-size:var(--fs-2);min-width:0;overflow-wrap:anywhere}
+#review-pop .rp-actions {display:flex;gap:var(--sp-2);align-items:center}
+#review-pop .rp-actions .select {flex:1;min-width:0}
+#review-pop .rp-actions .btn {white-space:nowrap}
+#review-pop .rp-face {white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#review-pop .rp-face[aria-pressed=true] {background:var(--accent-soft);outline:1px solid var(--accent)}
+#review-pop .rp-batch {align-self:flex-end;color:var(--ink-2)}
+
+/* 问题轴的已处理结果样式统一由 review.css 控制（纯绿 var(--segment-original)），避免跨文件层叠冲突 */
+
+
+/* 问题轴实心色块（2026-11-08 用户要求）：黄=待复核、红=需修、蓝=已处理，
+   加高到 22px 并留圆角，短区间最小 10px 起，方便点选。 */
+
+/* 阶段卡副行：预估用时（零成本粗估，给用户"心里有数"） */
+.stage-card__eta {margin:var(--sp-1) 0 0;color:var(--ink-2);font-size:var(--fs-1)}
+.stage-card__eta[hidden] {display:none}
+
+/* 分析进行中的问题轨：右端一条流动标记，说明"结果还在陆续到来" */
+.track--issues.is-running::after {content:"";position:absolute;right:0;top:4px;height:22px;width:24px;border-radius:var(--r-1);
+  background:linear-gradient(90deg,transparent,var(--accent-soft));animation:issue-scan 1.4s ease-in-out infinite}
+@keyframes issue-scan {0%,100%{opacity:.35}50%{opacity:.9}}
+@media(prefers-reduced-motion:reduce){.track--issues.is-running::after{animation:none;opacity:.6}}
+
+
+/* 模型多选菜单：勾选=备选，行尾标出当前用于预览的那个。 */
+.model-menu {z-index:750;max-height:min(60vh,420px);overflow-y:auto}
+.model-menu hr {border:0;border-top:1px solid var(--hairline);margin:4px 2px}
+.model-menu__now {flex:none;margin-left:auto;color:var(--ink-2);font-size:var(--fs-1)}
+
+/* 未选模型时不留占位文字：收成一个箭头，和视频行同一手感。 */
+#app-shell #model-list .sm__btn.is-empty {padding-left:0;background-position:right 0 center}

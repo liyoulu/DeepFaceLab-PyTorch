@@ -1,0 +1,29 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const S=require('../ui/js/sequence-model.js');
+function fixture(){const d=S.empty();d.assets=[{id:'a',name:'A',fps:'30',totalFrames:600,analysis:{ranges:[{start:90,end:299,status:'identity_pending',trackIds:['t']}]},assignments:{}}];return new S.Model(d);}
+test('ripple shortens the sequence, preserving every neighbour source window',()=>{const m=fixture();for(let i=0;i<3;i++)m.add('a');const [a,b,c]=m.doc.clips.map(c=>({...c}));m.trim(b.id,'out',540);assert.deepEqual(S.layout(m.doc).map(c=>c.sequenceIn),[0,600,1140]);assert.equal(S.layout(m.doc).at(-1).sequenceOut,1740);assert.deepEqual(m.doc.clips[0],a);assert.deepEqual(m.doc.clips[2],c);assert(m.undo());assert.equal(m.doc.clips[1].sourceOut,600);assert(m.redo());assert.equal(m.doc.clips[1].sourceOut,540);});
+test('reorder and repeat preserve independent source ranges and clip identities',()=>{const m=fixture();const a=m.add('a');m.trim(a,'out',120);const b=m.duplicate(a);m.trim(b,'in',30);m.move(b,a);assert.deepEqual(m.doc.clips.map(c=>[c.id,c.sourceIn,c.sourceOut]),[[b,30,120],[a,0,120]]);assert.equal(S.at(m.doc,0).sourceFrame,30);assert.equal(S.at(m.doc,90).sourceFrame,0);});
+test('split, delete, trim bounds, and annotations use the same half-open mapping',()=>{const m=fixture(),id=m.add('a');assert(m.split(150));assert.deepEqual(m.doc.clips.map(c=>[c.sourceIn,c.sourceOut,c.durationFrames]),[[0,150,150],[150,600,450]]);assert.deepEqual(S.annotations(m.doc,m.doc.clips[0]).map(r=>[r.start,r.end]),[[90,149]]);m.trim(id,'out',-100);assert.equal(m.doc.clips[0].durationFrames,1);m.remove(id);assert.equal(S.layout(m.doc)[0].sequenceIn,0);assert.equal(S.at(m.doc,0).sourceFrame,150);});
+test('no-op and invalid edits do not create undo entries or corrupt the document',()=>{const m=fixture(),id=m.add('a'),before=JSON.stringify(m.doc),n=m.undoStack.length;assert.equal(m.trim(id,'in',0),false);assert.throws(()=>m.trim(id,'in',NaN));assert.throws(()=>m.command('failed',d=>{d.name='broken';throw Error('stop');}));assert.equal(JSON.stringify(m.doc),before);assert.equal(m.undoStack.length,n);});
+test('fractional source rates map to ordered project frames without global source order',()=>{const m=fixture();m.doc.assets[0].fps='30000/1001';m.doc.settings.fps='24';const a=m.add('a');assert.equal(m.doc.clips[0].durationFrames,480);assert.equal(S.at(m.doc,240).sourceFrame,299);assert(m.split(240));assert.equal(m.doc.clips.reduce((n,c)=>n+c.durationFrames,0),480);assert.equal(m.doc.clips[1].sourceIn,299);});
+test('background observations survive undo, while manual identity changes remain undoable',()=>{const m=fixture(),id=m.add('a');m.doc.assets[0].analysis={ranges:[{start:0,end:599,status:'identity_pending'}],tracks:[]};m.undo();assert.equal(m.doc.assets[0].analysis.ranges[0].start,0);m.redo();m.doc.revision=7;m.trim(id,'out',400);m.undo();assert.equal(m.doc.revision,7);assert.equal(m.doc.assets[0].analysis.ranges[0].start,0);});
+test('merging duplicate people joins references and all explicit targets, and can be undone',()=>{const m=fixture(),id=m.add('a');m.doc.people=[{id:'p',model:'m',references:[{frame:1}]},{id:'q',model:'m',references:[{frame:2}]}];m.doc.assets[0].assignments.t='q';m.doc.clips[0].targetPersonIds=['q'];m.mergePeople('q','p');assert.equal(m.doc.people.length,1);assert.equal(m.doc.people[0].references.length,2);assert.equal(m.doc.assets[0].assignments.t,'p');assert.deepEqual(m.doc.clips[0].targetPersonIds,['p']);m.undo();assert.equal(m.doc.people.length,2);});
+test('splitting mixed-rate clips preserves the exact source frame for every output frame',()=>{for(const source of ['24','30000/1001','60'])for(const target of ['30','24000/1001']){for(const split of [1,6,11,37,99]){const m=fixture();m.doc.assets[0].fps=source;m.doc.settings.fps=target;m.add('a');const length=S.layout(m.doc).at(-1).sequenceOut,before=Array.from({length},(_,i)=>S.at(m.doc,i).sourceFrame);assert(m.split(split));assert.deepEqual(Array.from({length},(_,i)=>S.at(m.doc,i).sourceFrame),before);}}});
+test('co-occurring tracks require separate people or an explicit ignored detection',()=>{
+  const m=fixture(),a=m.doc.assets[0];a.analysis.tracks=[{id:'t',references:[{frame:90,embedding:[1,0]}]},{id:'u',references:[{frame:90,embedding:[0,1]}]}];a.analysis.ranges[0].trackIds=['t','u'];
+  m.doc.people=[{id:'p',model:'m',references:[]},{id:'q',model:'m',references:[]}];
+  m.assignTrack('a','t','p');const before=JSON.stringify(m.doc);
+  assert.throws(()=>m.assignTrack('a','u','p'),/同一画面/);assert.equal(JSON.stringify(m.doc),before);
+  m.assignTrack('a','u','q');assert.throws(()=>m.mergePeople('p','q'),/同时出现/);
+  m.assignTrack('a','u','ignore');assert.equal(m.doc.people[1].references.length,0);assert.equal(m.doc.assets[0].assignments.u,'ignore');
+  m.undo();assert.equal(m.doc.assets[0].assignments.u,'q');
+});
+test('single-person mode groups non-overlapping appearances and leaves co-occurrences reviewable',()=>{
+  const m=fixture(),a=m.doc.assets[0];a.analysis={tracks:[{id:'t',start:0,end:100,references:[{frame:0,embedding:[1,0]}]},{id:'u',start:30,end:40,references:[{frame:30,embedding:[0,1]}]},{id:'v',start:101,end:200,references:[{frame:101,embedding:[.5,.5]}]}],ranges:[{start:30,end:40,trackIds:['t','u']},{start:101,end:200,trackIds:['v']}]};
+  m.setSinglePerson('a',true);const person=m.doc.people[0].id;
+  assert.equal(m.doc.assets[0].assignments.t,person);assert.equal(m.doc.assets[0].assignments.v,person);assert.equal(m.doc.assets[0].assignments.u,undefined);assert.equal(m.doc.people[0].references.length,2);
+  m.assignTrack('a','v',person);m.setSinglePerson('a',false);
+  assert.equal(m.doc.assets[0].assignments.v,person);assert.equal(m.doc.assets[0].assignments.t,undefined);assert.equal(m.doc.people[0].references.length,1);
+  m.undo();assert.equal(m.doc.assets[0].singlePerson,true);assert.equal(m.doc.assets[0].assignments.t,person);
+});

@@ -1,0 +1,118 @@
+/* Toolbar icon segments share the same geometry. */
+.seg--mode { flex: none; }
+.seg--mode .seg__item { display: inline-flex; align-items: center; }
+.seg--mode .seg__item--icon { position: relative; justify-content: center; width: calc(var(--hit-seg) - 4px); padding: 0; }
+.seg--mode .seg__item--icon svg { width: 16px; height: 16px; }
+
+/* 审阅模式：右栏只剩审阅页。 */
+#insp-review-page { display: none; }
+#app.review-mode #params-panel > #insp-tabs,
+#app.review-mode #params-panel > .insp-pane { display: none; }
+#app.review-mode #insp-review-page {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: var(--sp-3);
+  min-height: 0;
+  padding: var(--sp-3);
+  overflow: auto;
+}
+.review-page__head { display: flex; flex: none; align-items: center; justify-content: space-between; gap: var(--sp-2); }
+.review-page__head .kicker { margin: 0; padding: 0; }
+#review-page-notice { margin: 0; color: var(--ink-2); font-size: var(--fs-1); }
+#review-page-notice:empty { display: none; }
+
+/* 当前这一段：机器初判、三个关键帧、一键确认建议。 */
+.review-card {
+  display: flex;
+  flex: none;
+  box-sizing: border-box;
+  min-block-size: 120px;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-3);
+  background: var(--inset);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-2);
+}
+.review-card[hidden] { display: none; }
+.review-step { color: var(--ink-2); font-size: var(--fs-1); }
+.review-step b { color: var(--ink); font-size: var(--fs-3); font-weight: var(--w-strong); }
+.review-verdict { font-size: var(--fs-2); font-weight: var(--w-med); }
+.review-verdict--detail { display: flex; align-items: center; flex-wrap: wrap; gap: var(--sp-1); }
+.review-verdict small { margin-left: var(--sp-1); color: var(--ink-2); font-weight: var(--w-reg); }
+.review-actions { display: flex; flex-direction: column; gap: var(--sp-1); }
+.review-choices { display: flex; gap: var(--sp-1); }
+.review-choices .btn { flex: 1; min-width: 0; padding-inline: var(--sp-1); }
+.review-hint { color: var(--ink-3); font-size: var(--fs-1); }
+
+/* 整份清单。 */
+.review-list { display: flex; flex: 1 1 auto; flex-direction: column; gap: 2px; min-height: 0; }
+.review-list:not(:has(.review-table))::after {
+  --review-empty-row: 30px;
+  content: "";
+  flex: 1 0 calc(3 * var(--review-empty-row));
+  margin-block-start: var(--sp-1);
+  background: repeating-linear-gradient(to bottom,
+    var(--table-stripe-odd) 0 var(--review-empty-row),
+    var(--table-stripe-even) var(--review-empty-row) calc(2 * var(--review-empty-row)));
+}
+.review-status-switch { align-self: flex-start; }
+.review-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-block-start: var(--sp-1);
+  color: var(--ink-2);
+  font: var(--w-reg) var(--fs-1) / var(--lh) var(--font);
+}
+.review-table :where(tbody tr:nth-child(odd)) > td { background: var(--table-stripe-odd); }
+.review-table :where(tbody tr:nth-child(even)) > td { background: var(--table-stripe-even); }
+.review-item {
+  cursor: pointer;
+}
+.review-item td { padding: 0; vertical-align: middle; }
+.review-item__label { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.review-item button.review-item__label {
+  display: flex;
+  width: 100%;
+  padding: var(--sp-1) var(--sp-2);
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: inherit;
+}
+.review-item:hover > td { background: var(--hover); color: var(--ink); }
+.review-item[aria-current="true"] > td { background: var(--hover-strong); color: var(--ink); }
+.review-item[aria-current="true"]:hover > td { background: var(--control-selected); }
+.review-item .review-when {
+  width: 1%;
+  padding-inline: var(--sp-1) var(--sp-2);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.review-dot {
+  flex: none;
+  display: block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--caution);
+}
+.review-dot[data-tone="repair"] { background: var(--error); }
+.review-dot[data-tone="done"] { background: var(--segment-original); }
+
+/* 时间轴问题轴里的标记：黄 = 疑似闪脸，灰 = 疑似无脸，红 = 无法判定，绿 = 已审阅（纯色，不写字）。
+   短区间也要看得出是一段：至少 8px，直角不圆，免得缩成一个个小点。 */
+.identity-review-range { min-width: 8px; border-radius: 0; }
+.identity-review-range[data-kind="noface"] { background: var(--ink-2); }
+.identity-review-range[data-kind="done"] { background: var(--segment-original); }
+.identity-review-range[data-state="deferred"] { opacity: .3; }
+.identity-review-range[aria-current="true"] { opacity: 1; box-shadow: 0 0 0 2px var(--ink); }
+
+/* 「待定」页签的批量动作：一次把列出的低证据短空档全部保留原画。 */
+.review-bulk { display: flex; flex-direction: column; gap: 6px; padding: 10px 0; border-top: 1px solid var(--rim); }
+.review-bulk .btn { align-self: flex-start; }

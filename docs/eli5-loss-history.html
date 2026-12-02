@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ELI5 · loss 记录为什么要截短</title>
+<style>
+  :root{
+    --page:#050505; --card:#121212; --inset:#1c1c1e; --panel:#1f1f23;
+    --ink:#fff; --ink2:#8e8e93; --ink3:#5f5f66;
+    --line:rgba(255,255,255,.10); --rim:rgba(255,255,255,.12);
+    --accent:#0a84ff; --accent-soft:rgba(10,132,255,.14);
+    --warn:#ff9f0a; --quiet:#2a2a2e;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{background:var(--page);color:var(--ink);
+    font-family:'SF Pro Display','Segoe UI Variable','Segoe UI',-apple-system,BlinkMacSystemFont,sans-serif;
+    -webkit-font-smoothing:antialiased;line-height:1.5}
+  body{padding:64px 24px 120px}
+  .wrap{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:96px}
+
+  /* ---------- 通用 ---------- */
+  h1{font-size:clamp(40px,6vw,68px);font-weight:700;letter-spacing:-.02em;line-height:1.08}
+  h2{font-size:clamp(26px,3.4vw,38px);font-weight:650;letter-spacing:-.01em;line-height:1.2}
+  .sub{font-size:clamp(18px,2vw,24px);color:var(--ink2);max-width:46ch}
+  .cap{font-size:clamp(17px,1.8vw,21px);color:var(--ink2);max-width:44ch}
+  .big{font-size:clamp(56px,9vw,104px);font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.03em;line-height:1}
+  .unit{font-size:.35em;font-weight:600;color:var(--ink2);margin-left:.15em;letter-spacing:0}
+  .accent{color:var(--accent)}
+  .dim{color:var(--ink3)}
+  .sec{display:flex;flex-direction:column;gap:32px}
+  .row{display:flex;gap:48px;align-items:center;flex-wrap:wrap}
+  .card{background:var(--card);border:1px solid var(--rim);border-radius:18px;padding:32px}
+  .kicker{font-size:15px;letter-spacing:.08em;text-transform:uppercase;color:var(--ink3)}
+
+  /* ---------- 账本（横线条） ---------- */
+  .ledger{position:relative;width:230px;height:620px;border-radius:18px;overflow:hidden;
+    background:var(--card);border:1px solid var(--rim);flex:0 0 auto;
+    background-image:repeating-linear-gradient(to bottom,var(--line) 0 1px,transparent 1px 11px)}
+  .ledger .tail{position:absolute;left:0;right:0;bottom:0;height:96px;
+    background:var(--accent-soft);border-top:2px solid var(--accent)}
+  .ledger .band{position:absolute;left:0;right:0;top:0;height:120px;background:rgba(255,159,10,.10)}
+  .legend{display:flex;flex-direction:column;gap:18px;font-size:19px;color:var(--ink2)}
+  .legend .tag{display:flex;align-items:center;gap:10px}
+  .legend--split{align-self:stretch;justify-content:space-between}
+  .dot{width:12px;height:12px;border-radius:50%;flex:0 0 auto}
+  .dot.b{background:var(--accent)} .dot.w{background:rgba(255,159,10,.9)} .dot.g{background:var(--quiet)}
+
+  /* ---------- 两份 ---------- */
+  .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:24px}
+  .copy{display:flex;flex-direction:column;gap:8px}
+  .arrowdown{align-self:center;font-size:44px;color:var(--accent);line-height:1}
+
+  /* ---------- 三步 ---------- */
+  .steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px}
+  .step{background:var(--card);border:1px solid var(--rim);border-radius:18px;padding:26px;display:flex;flex-direction:column;gap:22px}
+  .num{width:34px;height:34px;border-radius:50%;background:var(--accent);color:#fff;
+    display:flex;align-items:center;justify-content:center;font-weight:700;font-size:17px}
+  .step p{font-size:18px;color:var(--ink);line-height:1.45}
+  /* 每张卡一张图：不用 flex 嵌套，尺寸写死，哪种窗口都不会塌 */
+  .pic{height:78px;display:flex;flex-direction:column;justify-content:center;gap:8px}
+  .pic .ln{display:block;height:8px;border-radius:4px;background:var(--quiet)}
+  .pic .ln.gone{border-top:2px dashed var(--ink3);background:none;height:0}
+  .pic-row{display:flex;align-items:center;gap:10px;white-space:nowrap;
+    font-size:19px;font-variant-numeric:tabular-nums;color:var(--ink2)}
+  .pic-row b{color:var(--accent);font-weight:700}
+  .op{color:var(--ink3)}
+
+  /* ---------- 条形对比 ---------- */
+  .bars{display:flex;flex-direction:column;gap:34px}
+  .bar{display:flex;flex-direction:column;gap:8px}
+  .bar .label{display:flex;justify-content:space-between;font-size:18px;color:var(--ink2)}
+  .bar .label b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .track{height:26px;border-radius:13px;background:var(--inset);overflow:hidden}
+  .fill{height:100%;border-radius:13px}
+  .fill.before{background:var(--quiet)}
+  .fill.after{background:var(--accent)}
+
+  footer{color:var(--ink3);font-size:17px;line-height:1.7}
+  code{font-family:ui-monospace,'Cascadia Mono',Consolas,monospace;font-size:.92em;
+    background:var(--inset);padding:2px 7px;border-radius:6px}
+  hr{border:0;height:1px;background:var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- 1 -->
+  <section class="sec">
+    <div class="kicker">ELI5 · 训练 loss 记录</div>
+    <h1>那本账<span class="accent">只写不撕</span>，<br>我们让它只留最后一截。</h1>
+    <p class="sub">下面只有四张图和几个数字。看完你就知道我要改什么、为什么不会算错。</p>
+  </section>
+
+  <!-- 2 -->
+  <section class="sec">
+    <h2>1 · 现在：每走一步，记一行</h2>
+    <div class="row">
+      <div class="ledger">
+        <div class="band"></div>
+      </div>
+      <div class="legend">
+        <div class="tag"><span class="dot w"></span> 第 1 步</div>
+        <div class="tag"><span class="dot g"></span> 一路记下来……</div>
+        <div class="tag"><span class="dot b"></span> 第 4,137,000 步</div>
+        <hr style="width:180px">
+        <div><span class="big" style="font-size:64px">413<span class="unit">万行</span></span></div>
+        <div class="cap" style="font-size:18px">一行两个数：src loss、dst loss。</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="sec">
+    <h2>2 · 而且这本账存了两份</h2>
+    <div class="two">
+      <div class="card copy">
+        <div class="kicker">内存里</div>
+        <div class="big">506<span class="unit">MB</span></div>
+        <div class="cap">训练进程一直攥着，看板要读。</div>
+      </div>
+      <div class="card copy">
+        <div class="kicker">模型文件里</div>
+        <div class="big">87<span class="unit">MB</span></div>
+        <div class="cap">每次保存都塞进 <code>.dat</code>，整本重写一遍。</div>
+      </div>
+    </div>
+    <div class="cap">同一份数字，写了两遍。模型文件总共 129 MB，三分之二是它。</div>
+  </section>
+
+  <!-- 4 -->
+  <section class="sec">
+    <h2>3 · 但其实只有最后一点有人看</h2>
+    <div class="row">
+      <div class="ledger">
+        <div class="tail"></div>
+      </div>
+      <div class="legend legend--split">
+        <div>
+          <div class="tag"><span class="dot g"></span> 上面这些 —— 图上没有、报告里也没有</div>
+          <div class="cap" style="font-size:18px;margin-top:10px">为了这 1 万行，我们一直养着 413 万行。</div>
+        </div>
+        <div class="tag"><span class="dot b"></span> 看板只画最后 1 万点</div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="sec">
+    <h2>4 · 改法：三步</h2>
+    <div class="steps">
+      <div class="step">
+        <div class="num">1</div>
+        <div class="pic">
+          <span class="ln gone"></span>
+          <span class="ln gone"></span>
+          <span class="ln"></span>
+          <span class="ln"></span>
+          <span class="ln"></span>
+        </div>
+        <p>长到 2 万行，就丢掉最老的那几行。</p>
+      </div>
+      <div class="step">
+        <div class="num">2</div>
+        <div class="pic">
+          <div class="pic-row"><span>起点</span><b>4,126,939</b></div>
+          <div class="pic-row" style="font-size:16px">窗口第 0 行 = 这一步</div>
+        </div>
+        <p>顺手记一句：这一截是从第几步开始的。</p>
+      </div>
+      <div class="step">
+        <div class="num">3</div>
+        <div class="pic">
+          <div class="pic-row" style="font-size:17px">4,130,000 <span class="op">−</span> 4,126,939 <span class="op">=</span> <b>3,061</b></div>
+          <div class="pic-row" style="font-size:16px">要步号 <span class="op">→</span> 减起点 <span class="op">→</span> 去第几行取</div>
+        </div>
+        <p>有人问"第几步的 loss"，先减掉起点，再去取。</p>
+      </div>
+    </div>
+    <p class="cap">账本从"全本"变成"滑动窗口"。只贴最后 2 万行，和一张写着起点的小标签。</p>
+  </section>
+
+  <!-- 6 -->
+  <section class="sec">
+    <h2>5 · 换来什么</h2>
+    <div class="bars">
+
+      <div class="bar">
+        <div class="label"><span>内存</span><b>506 MB → 2.6 MB</b></div>
+        <div class="track"><div class="fill before" style="width:100%"></div></div>
+        <div class="track"><div class="fill after" style="width:0.5%"></div></div>
+      </div>
+
+      <div class="bar">
+        <div class="label"><span>模型文件</span><b>129 MB → 42 MB</b></div>
+        <div class="track"><div class="fill before" style="width:100%"></div></div>
+        <div class="track"><div class="fill after" style="width:33%"></div></div>
+      </div>
+
+      <div class="bar">
+        <div class="label"><span>每次保存要写的量</span><b>129 MB → 42 MB</b></div>
+        <div class="track"><div class="fill before" style="width:100%"></div></div>
+        <div class="track"><div class="fill after" style="width:33%"></div></div>
+      </div>
+
+    </div>
+    <p class="cap">保存时训练是停着的 —— 少写 87 MB，少等一会儿。</p>
+  </section>
+
+  <!-- 7 -->
+  <section class="sec">
+    <h2>6 · 会不会算错？</h2>
+    <div class="two">
+      <div class="card">
+        <div class="kicker">只有两处要动</div>
+        <p class="cap" style="margin-top:12px">按"第几步"去取数的地方：状态卡那个「保存区间均值」，和 pretrain 重设步数。</p>
+      </div>
+      <div class="card">
+        <div class="kicker">这些一格不动</div>
+        <p class="cap" style="margin-top:12px">"取最后 1 行"、"取最后 100 行"、"取最后 1 万行" —— 都不认步号，天然不受影响。</p>
+      </div>
+    </div>
+    <p class="cap">万一要的区间已经滑出窗口：显示「—」，<b>绝不显示一个错的均值</b>。</p>
+    <p class="cap">老模型文件没有那张小标签？当成"起点 = 0"，照旧能读，不用迁移。</p>
+  </section>
+
+  <!-- 8 -->
+  <section class="sec">
+    <h2>7 · 顺手去掉一次没用的复制</h2>
+    <div class="row" style="gap:32px">
+      <div><span class="big" style="font-size:72px">31.6<span class="unit">MB</span></span>
+        <div class="cap" style="font-size:18px">每次预览，都把整本账浅拷贝一份</div></div>
+      <div class="arrowdown">→</div>
+      <div><span class="big accent" style="font-size:72px">0<span class="unit">MB</span></span>
+        <div class="cap" style="font-size:18px">谁也不读那份拷贝，直接传原来那本</div></div>
+    </div>
+  </section>
+
+  <hr>
+  <footer>
+    一句话总结：<b>把只增不删的账本改成有上限的滑动窗口，并记住窗口从第几步开始。</b><br>
+    不满意可以一行退回：<code>LOSS_HISTORY_KEEP = 1000000000</code> 就等于不截断。
+  </footer>
+
+</div>
+</body>
+</html>

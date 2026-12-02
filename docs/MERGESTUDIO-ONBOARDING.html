@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MergeStudio · 新手引导</title>
+<style>
+:root{color-scheme:light;--paper:#f3f2ef;--ink:#1e2429;--muted:#505860;--line:#d9d9d4;--accent:#205d84;--card:#fffefa;--tip:#242425;--tip-ink:#f6f6f7;--tip-muted:#d0d0d3;font-family:system-ui,"Microsoft YaHei",sans-serif}
+*{box-sizing:border-box}html{scroll-padding-top:20px}body{margin:0;background:var(--paper);color:var(--ink);line-height:1.65}
+main{width:min(1120px,100%);margin:auto;padding:48px clamp(18px,5vw,68px) 60px}h1,h2,h3,p{margin:0}
+header{border-bottom:1px solid var(--line);padding:0 0 28px;margin:0 0 28px}
+.brand{font-size:13px;color:var(--accent);font-weight:650;margin-bottom:6px}h1{font-size:clamp(33px,6vw,60px);line-height:1.1;letter-spacing:-.05em;font-weight:720}header p:last-child{margin-top:14px;color:var(--muted)}
+.layout{display:grid;grid-template-columns:185px minmax(0,1fr);gap:clamp(22px,5vw,64px);align-items:start}
+nav{position:sticky;top:24px;display:grid;gap:7px}nav h2{font-size:14px;margin-bottom:4px}a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:.23em}nav a{padding:3px 0;font-size:14px;text-decoration:none}nav a:hover{text-decoration:underline}
+section.lesson{padding:20px 0 24px;border-bottom:1px solid var(--line);display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);column-gap:20px;row-gap:9px;align-items:start}
+section.lesson:first-child{padding-top:0}.lesson h2{grid-column:1 / -1;font-size:22px;line-height:1.35;letter-spacing:-.025em}
+.index{font-size:14px;color:var(--accent);font-weight:650;font-variant-numeric:tabular-nums;margin-right:10px}
+dl{font-size:14px;margin:4px 0 0}dt{font-weight:650;margin:0}dd{margin:1px 0 9px;color:var(--muted)}dd:last-child{margin-bottom:0}
+.tip{position:relative;isolation:isolate;background:var(--tip);color:var(--tip-ink);border:1px solid #454548;border-radius:12px;padding:12px 16px;margin:3px 0 0;box-shadow:0 1px 2px #232a2828;width:min(100%,340px)}
+.tip h3{font-size:15px;line-height:1.4;padding-right:28px}.tip p{font-size:14px;color:var(--tip-muted);margin-top:5px}
+.tip::after{content:"";position:absolute;left:calc(50% - 5px);bottom:-6px;width:10px;height:10px;background:var(--tip);border:solid #454548;border-width:0 1px 1px 0;transform:rotate(45deg);border-radius:0 0 2px 0;z-index:-1}.tip-close{position:absolute;right:7px;top:7px;display:grid;place-items:center;width:28px;height:28px;color:#a7a7ac}.tip-close svg{width:14px;height:14px}
+#rules{padding-top:24px}#rules h2{font-size:22px}#rules ul{margin:8px 0 0;padding-left:20px;color:var(--muted);font-size:14px}#rules li+li{margin-top:4px}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
+@media(max-width:780px){.layout{grid-template-columns:1fr;gap:26px}nav{position:static;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:6px 16px}nav h2{grid-column:1/-1}}
+@media(max-width:540px){main{padding-top:26px}section.lesson{grid-template-columns:1fr}.tip{width:100%}}
+@media print{nav{position:static}section.lesson{break-inside:avoid}.tip{print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<main>
+  <header><p class="brand">MergeStudio</p><h1>新手引导</h1><p>从第一次导入到第一次导出。以下是网页中每条提示的位置、触发条件和完整文案。</p></header>
+  <div class="layout">
+    <nav aria-label="引导目录"><h2>目录</h2><a href="#import"><span class="index">01</span>从剪切板导入视频</a>
+      <a href="#person"><span class="index">02</span>指定要换的人</a>
+      <a href="#references"><span class="index">03</span>补充同一人物的参考脸</a>
+      <a href="#analysis"><span class="index">04</span>检查人物分析结果</a>
+      <a href="#export"><span class="index">05</span>检查设置并导出</a><a href="#rules">提示规则</a></nav>
+    <article>
+      <section class="lesson" id="import"><h2><span class="index">01</span>从剪切板导入视频</h2><dl><dt>提示位置</dt><dd>预览空白区的导入按钮右侧箭头</dd><dt>何时出现</dt><dd>打开空白编辑器。</dd><dt>何时完成</dt><dd>成功导入视频。</dd></dl><div class="tip" aria-label="实际提示"><h3>从剪切板导入视频</h3><p>复制视频路径并单击按钮导入；也可以选择从目录导入，使用远程服务器时，可将文件上传至服务器。</p><span class="tip-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span></div></section>
+      <section class="lesson" id="person"><h2><span class="index">02</span>指定要换的人</h2><dl><dt>提示位置</dt><dd>预览里的人物框</dd><dt>何时出现</dt><dd>已选模型，尚未确认人物处理方式，且暂停时出现人物框。</dd><dt>何时完成</dt><dd>确认人物的处理方式。</dd></dl><div class="tip" aria-label="实际提示"><h3>指定要换的人</h3><p>暂停在人物清楚露面的画面，点预览里的人物框，选模型或「忽略」，再应用。</p><span class="tip-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span></div></section>
+      <section class="lesson" id="references"><h2><span class="index">03</span>补充同一人物的参考脸</h2><dl><dt>提示位置</dt><dd>人物卡片内的「参考脸」</dd><dt>何时出现</dt><dd>已有确认的人物，且「多人物」侧栏中的参考脸列表可见。</dd><dt>何时完成</dt><dd>点击候选脸，或关闭提示。</dd></dl><div class="tip" aria-label="实际提示"><h3>补充同一人物的参考脸</h3><p>参考脸用来在不同帧识别同一个人。侧脸或换角度时漏认，可暂停在该人物清楚露面的画面，点击人物卡片里对应的原片候选脸。拖到另一张人物卡片可更改归属，点 × 可移除参考脸。</p><span class="tip-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span></div></section>
+      <section class="lesson" id="analysis"><h2><span class="index">04</span>检查人物分析结果</h2><dl><dt>提示位置</dt><dd>顶栏「人物分析」</dd><dt>何时出现</dt><dd>顶栏显示人物分析入口。</dd><dt>何时完成</dt><dd>打开人物分析详情。</dd></dl><div class="tip" aria-label="实际提示"><h3>检查人物分析结果</h3><p>顶栏的「人物分析」会显示进度。出现待检查项时，打开详情并进入审阅，点一项即可跳转到对应画面。</p><span class="tip-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span></div></section>
+      <section class="lesson" id="export"><h2><span class="index">05</span>检查设置并导出</h2><dl><dt>提示位置</dt><dd>导出设置底部「开始导出」</dd><dt>何时出现</dt><dd>打开「导出设置」。</dd><dt>何时完成</dt><dd>进入导出进度。</dd></dl><div class="tip" aria-label="实际提示"><h3>检查设置并导出</h3><p>核对保留片段、人物处理和输出路径。若有待处理项，先按导出检查的提示去审阅。检查通过后点「开始导出」，完成后可查看或下载结果。</p><span class="tip-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span></div></section>
+      <section id="rules">
+        <h2>提示规则</h2>
+        <ul>
+          <li>编辑器一次显示一条提示。对应控件可用时，提示会出现在它旁边。参考脸和审阅提示随实际使用情况出现。</li>
+          <li>完成对应操作，或点提示右上角的 ×，即可结束当前提示。正在播放、导入失败或打开人物与模型菜单时，相关提示暂时收起。</li>
+          <li>可在「全局设置 → 使用帮助 → 重新开始新手引导」重新查看。播放、分析和导出仍由用户操作。</li>
+        </ul>
+      </section>
+    </article>
+  </div>
+</main>
+</body>
+</html>

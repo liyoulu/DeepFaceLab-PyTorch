@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict');
+const {Store,niceScale,tickLabel,ema,nearest,aggregate}=require('../../assets/loss-chart-data.js');
+const store=new Store();
+store.append({iter:4100050,ts:1000,loss:[.2,.3]});
+store.replace({model_key:'model-a',source:'checkpoint',records:[{step:4100049,loss:[.21,.31],ts:null},{step:4100050,loss:[.2,.3],ts:null}]});
+assert.deepEqual(store.records.map(r=>r.step),[4100049,4100050]);
+assert.equal(store.records[1].ts,1000,'history response must not erase a live timestamp');
+assert.equal(store.rows('time').length,1,'unknown historical timestamps cannot be invented');
+store.append({iter:4100050,ts:1001,loss:[.19,.29]});
+assert.equal(store.records.length,2,'same iteration is updated instead of appended twice');
+store.append({iter:4100048,loss:[.22,.32]});
+assert.equal(store.records[0].step,4100048,'late records retain their real temporal order');
+store.replace({model_key:'model-b',records:[{step:5,loss:[null,.4],ts:null}]});
+assert.deepEqual(store.records.map(r=>r.step),[5],'model change must not mix histories');
+assert.equal(store.records[0].loss[0],null,'missing values are not zero');
+store.limit=3;for(let iter=6;iter<=10;iter++)store.append({iter,loss:[.1,.2]});
+assert.deepEqual(store.records.map(r=>r.step),[8,9,10],'retention preserves actual iteration numbers');
+const scale=niceScale(.213,.387,4);
+assert(scale.min<=.213&&scale.max>=.387&&scale.min>0,'nice ticks retain the full domain without forcing zero');
+assert.equal(scale.max-scale.min,.387-.213,'nice tick labels must not inflate the range and flatten the curve');
+assert.equal(tickLabel(.25,.05),'0.25');assert.equal(tickLabel(.125,.025),'0.125');
+for(const [low,high] of [[.3,.3001],[.001,.0011],[-2,3],[1200,1450]]){
+  const s=niceScale(low,high);assert(s.ticks.length<10&&s.max>s.min);assert(s.min<=low+1e-10&&s.max>=high-1e-10);
+}
+const rows=[{step:10,loss:[0],ts:null},{step:11,loss:[1],ts:null},{step:12,loss:[1],ts:null},{step:500,loss:[5],ts:1000}];
+assert.equal(ema(rows,0,15)[1],.125);assert.equal(ema(rows,0,15)[3],5,'EMA must restart across a missing-history gap');
+assert.equal(nearest(rows,11.8,r=>r.step),2);
+const dense=Array.from({length:1000},(_,i)=>({step:4000000+i,loss:[i===500?4:.2],ts:null}));
+const segments=aggregate(dense,ema(dense,0,15),0,r=>r.step,4000000,4000999,100,true);
+assert.equal(Math.max(...segments.flat().map(p=>p.max)),4,'aggregation must keep raw spikes');
+assert(segments.flat().length<=101);
+const gapped=aggregate(rows,ema(rows,0,0),0,r=>r.step,10,500,100,false);
+assert.equal(gapped.length,2,'missing ranges must not be bridged with a continuous line');
+console.log('Loss chart: actual steps, timestamp provenance, model isolation, EMA, gaps, raw spikes and nice ticks passed');

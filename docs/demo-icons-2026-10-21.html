@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>图标改动 · 待确认</title>
+<style>
+:root{
+  --page:#050505;--card:#121212;--inset:#1c1c1e;--hairline:rgba(255,255,255,.10);
+  --ink:#fff;--ink-2:#8e8e93;--ink-3:#929298;--accent:#0a84ff;
+  --r-1:6px;--r-2:10px;--r-3:14px;--r-4:18px;--r-pill:9999px;
+  --sp-1:4px;--sp-2:8px;--sp-3:12px;--sp-4:16px;--sp-5:20px;--sp-6:24px;--sp-7:32px;
+  --fs-1:13px;--fs-2:15px;--fs-3:18px;--fs-4:24px;--w-reg:400;--w-med:500;--w-strong:600;
+  --font:"SF Pro Text",-apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;
+  --font-num:ui-monospace,"SF Mono","Cascadia Mono",Consolas,monospace;
+}
+*{box-sizing:border-box}
+body{margin:0;padding:var(--sp-6) var(--sp-6) var(--sp-7);background:var(--page);color:var(--ink);font:var(--w-reg) var(--fs-2)/1.6 var(--font)}
+header{max-width:1080px;margin:0 auto var(--sp-6);display:flex;gap:var(--sp-4);align-items:flex-start;flex-wrap:wrap}
+h1{font-size:var(--fs-4);font-weight:var(--w-strong);margin:0 0 var(--sp-2)}
+.lead{color:var(--ink-2);margin:0;max-width:62ch}
+.switch{margin-left:auto;display:flex;gap:var(--sp-2);background:var(--inset);padding:var(--sp-1);border-radius:var(--r-pill)}
+.switch button{font:inherit;font-size:var(--fs-1);padding:var(--sp-2) var(--sp-4);border:0;border-radius:var(--r-pill);background:transparent;color:var(--ink-2);cursor:pointer}
+.switch button[aria-pressed="true"]{background:var(--card);color:var(--ink);box-shadow:0 0 0 1px var(--hairline) inset}
+main{max-width:1080px;margin:0 auto;display:flex;flex-direction:column;gap:var(--sp-5)}
+section{background:var(--card);border-radius:var(--r-4);padding:var(--sp-5)}
+h2{font-size:var(--fs-3);font-weight:var(--w-med);margin:0 0 var(--sp-2)}
+p.note{color:var(--ink-2);font-size:var(--fs-1);margin:0 0 var(--sp-4);max-width:70ch}
+.row{display:flex;gap:var(--sp-4);flex-wrap:wrap;align-items:flex-start}
+.frame{background:var(--page);border-radius:var(--r-3);padding:var(--sp-4);display:flex;gap:var(--sp-5);align-items:center}
+.caption{color:var(--ink-3);font-size:var(--fs-1);margin-top:var(--sp-2);text-align:center}
+.nav{display:flex;flex-direction:column;gap:2px;min-width:196px}
+.nav a{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-2) var(--sp-3);border-radius:var(--r-2);color:var(--ink);text-decoration:none;font-size:var(--fs-2)}
+.nav a.active{background:var(--inset)}
+.nav .dot{width:6px;height:6px;border-radius:var(--r-pill);background:var(--ink-3);margin-left:auto}
+.nav .dot.on{background:var(--accent)}
+.nav .ic{color:var(--accent);flex:none}
+.big{display:flex;flex-direction:column;align-items:center;gap:var(--sp-2);padding:var(--sp-4) var(--sp-5);background:var(--inset);border-radius:var(--r-3)}
+.big .ic{color:var(--accent)}
+.big span{color:var(--ink-2);font-size:var(--fs-1)}
+.candidates{display:flex;gap:var(--sp-2);margin-top:var(--sp-4);flex-wrap:wrap}
+.candidates button{display:flex;align-items:center;gap:var(--sp-2);font:inherit;font-size:var(--fs-1);color:var(--ink-2);background:var(--inset);border:0;border-radius:var(--r-pill);padding:var(--sp-2) var(--sp-3);cursor:pointer}
+.candidates button[aria-pressed="true"]{color:var(--ink);box-shadow:0 0 0 1px var(--accent) inset}
+.candidates .ic{color:currentColor}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:var(--sp-3);width:100%}
+.card{display:flex;flex-direction:column;gap:var(--sp-2);padding:var(--sp-4);background:var(--inset);border-radius:var(--r-4)}
+.card .ic{color:var(--accent)}
+.card b{font-size:var(--fs-3);font-weight:var(--w-med)}
+.card .meta{color:var(--ink-2);font-size:var(--fs-1)}
+.card.plain b{font-size:var(--fs-3)}
+.three{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:var(--sp-3);width:100%}
+.slot{display:flex;align-items:center;gap:var(--sp-3);padding:var(--sp-4);background:var(--page);border-radius:var(--r-3)}
+.slot .ic{color:var(--accent);flex:none}
+.slot code{color:var(--ink-2);font:var(--w-reg) var(--fs-1)/1.5 var(--font-num)}
+ul{margin:0;padding-left:1.15em;color:var(--ink-2);font-size:var(--fs-1);line-height:1.8}
+ul b{color:var(--ink);font-weight:var(--w-med)}
+code{font:var(--w-reg) .92em/1.5 var(--font-num);background:var(--inset);padding:1px 5px;border-radius:var(--r-1);color:var(--ink)}
+footer{max-width:1080px;margin:var(--sp-5) auto 0;color:var(--ink-2);font-size:var(--fs-1);line-height:1.8}
+/* 之前/之后 切换：只切显示，不重排 */
+body[data-state="before"] .after,body[data-state="after"] .before{display:none}
+</style></head>
+<body data-state="after">
+<header>
+  <div>
+    <h1>图标改动 · 待确认</h1>
+    <p class="lead">这页只演示图标。命名和入口结构的改动是另一组，没有混进来。
+      右上角可以切「之前 / 之后」；遮罩那一段还能点候选图标试。</p>
+  </div>
+  <div class="switch" role="group" aria-label="切换之前之后">
+    <button type="button" id="btn-before" aria-pressed="false">之前</button>
+    <button type="button" id="btn-after" aria-pressed="true">之后</button>
+  </div>
+</header>
+<main>
+  <section>
+    <h2>1 · 遮罩的图标：眼镜 → 笔刷</h2>
+    <p class="note">眼镜是"视觉道具"，不像一个动作；遮罩页里干的是圈区域/画遮罩（Draw / Exclude / SAM），
+      笔刷和动作对得上，而且在 17px 下比虚线圈更实、比人脸扫描更不含糊。</p>
+    <div class="row">
+      <div>
+        <div class="nav before"><a href="#"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></svg></span>看板<span class="dot on"></span></a><a href="#"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /></svg></span>相册<span class="dot on"></span></a><a href="#"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg></span>换脸<span class="dot"></span></a><a href="#" class="active"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="15" r="4" /> <circle cx="18" cy="15" r="4" /> <path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2" /> <path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2" /> <path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2" /></svg></span>遮罩<span class="dot on"></span></a></div>
+        <div class="nav after"><a href="#"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect width="7" height="9" x="3" y="3" rx="1" /> <rect width="7" height="5" x="14" y="3" rx="1" /> <rect width="7" height="9" x="14" y="12" rx="1" /> <rect width="7" height="5" x="3" y="16" rx="1" /></svg></span>看板<span class="dot on"></span></a><a href="#"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /></svg></span>相册<span class="dot on"></span></a><a href="#"><span class="ic"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg></span>换脸<span class="dot"></span></a><a href="#" class="active"><span class="ic" id="maskNav"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg></span>遮罩<span class="dot on"></span></a></div>
+        <div class="caption">侧边栏（17px）</div>
+      </div>
+      <div class="row" style="gap:var(--sp-3);flex:1">
+        <div class="big before"><svg class="ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="15" r="4" /> <circle cx="18" cy="15" r="4" /> <path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2" /> <path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2" /> <path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2" /></svg><span>之前 · glasses</span></div>
+        <div class="big after" id="maskBig"><svg class="ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><span>现在 · paintbrush</span></div>
+        <div class="big before"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="15" r="4" /> <circle cx="18" cy="15" r="4" /> <path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2" /> <path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2" /> <path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2" /></svg><span>17px</span></div>
+        <div class="big after" id="maskSmall"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><span>17px</span></div>
+      </div>
+    </div>
+    <div class="candidates" id="candidates"><button type="button" data-cand="glasses" aria-pressed="false"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="15" r="4" /> <circle cx="18" cy="15" r="4" /> <path d="M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2" /> <path d="M2.5 13 5 7c.7-1.3 1.4-2 3-2" /> <path d="M21.5 13 19 7c-.7-1.3-1.5-2-3-2" /></svg><span>眼镜（之前）</span></button><button type="button" data-cand="paintbrush" aria-pressed="true"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><span>笔刷（现在）</span></button><button type="button" data-cand="circle-dashed" aria-pressed="false"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.1 2.182a10 10 0 0 1 3.8 0" /> <path d="M13.9 21.818a10 10 0 0 1-3.8 0" /> <path d="M17.609 3.721a10 10 0 0 1 2.69 2.7" /> <path d="M2.182 13.9a10 10 0 0 1 0-3.8" /> <path d="M20.279 17.609a10 10 0 0 1-2.7 2.69" /> <path d="M21.818 10.1a10 10 0 0 1 0 3.8" /> <path d="M3.721 6.391a10 10 0 0 1 2.7-2.69" /> <path d="M6.391 20.279a10 10 0 0 1-2.69-2.7" /></svg><span>虚线圈</span></button><button type="button" data-cand="scan-face" aria-pressed="false"><svg class="ic" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M8 14s1.5 2 4 2 4-2 4-2" /> <path d="M9 9h.01" /> <path d="M15 9h.01" /></svg><span>人脸扫描</span></button></div>
+    <p class="note" style="margin-top:var(--sp-3)">点候选只改这个演示页，不改仓库。要换就说名字。</p>
+  </section>
+
+  <section>
+    <h2>2 · 入口页卡片：纯文字 → 每张卡一个图标</h2>
+    <p class="note">同一套 Lucide（描边、currentColor、accent 蓝），和侧边栏完全一致；
+      卡片高度和文字位置没变，只是多了一个 18px 的图标位。</p>
+    <div class="cards before"><div class="card plain"><b>看板</b><span class="meta">打开看板并开始训练</span></div><div class="card plain"><b>相册</b><span class="meta">按工作集浏览人脸</span></div><div class="card plain"><b>换脸</b><span class="meta">合成与导出</span></div><div class="card plain"><b>遮罩</b><span class="meta">遮罩标注</span></div><div class="card plain"><b>服务管理</b><span class="meta">集中启停</span></div></div>
+    <div class="cards after"><div class="card"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="m19 9-5 5-4-4-3 3" /></svg><b>看板</b><span class="meta">打开看板并开始训练</span></div><div class="card"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m22 11-1.296-1.296a2.4 2.4 0 0 0-3.408 0L11 16" /> <path d="M4 8a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2" /> <circle cx="13" cy="7" r="1" fill="currentColor" /> <rect x="8" y="2" width="14" height="14" rx="2" /></svg><b>相册</b><span class="meta">按工作集浏览人脸</span></div><div class="card"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg><b>换脸</b><span class="meta">合成与导出</span></div><div class="card"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><b>遮罩</b><span class="meta">遮罩标注</span></div><div class="card"><svg class="ic" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 5H3" /> <path d="M12 19H3" /> <path d="M14 3v4" /> <path d="M16 17v4" /> <path d="M21 12h-9" /> <path d="M21 19h-5" /> <path d="M21 5h-7" /> <path d="M8 10v4" /> <path d="M8 12H3" /></svg><b>服务管理</b><span class="meta">集中启停</span></div></div>
+  </section>
+
+  <section>
+    <h2>3 · 同一个概念，三处用同一个图标</h2>
+    <p class="note">以前侧边栏、变脸参数面板、入口页各画各的；现在都从 <code>assets/icons/lucide</code> 取同一个 SVG。</p>
+    <div class="three"><div class="slot"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><div><div>侧边栏 · 遮罩</div><code>app-shell.js</code></div></div><div class="slot"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><div><div>变脸 · 参数面板「遮罩」</div><code>params.js</code></div></div><div class="slot"><svg class="ic" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m14.622 17.897l-10.68-2.913" /> <path d="M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z" /> <path d="M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15" /></svg><div><div>8080 入口页 · 遮罩卡片</div><code>gateway.py</code></div></div></div>
+  </section>
+
+  <section>
+    <h2>4 · 外观没变、顺手修掉的</h2>
+    <ul>
+      <li><b>图标同步工具改成按 <code>data-icon</code> 名字重画</b>：以前靠一张手写的"出现顺序"名单，MergeStudio 页面已经 32 个图标而名单只写 20 个，工具早就跑不动、图标也不会再更新。</li>
+      <li><b>5 个自定义图（胶片/剪刀进/出/反选）以前标成 <code>lucide:</code> 前缀</b>，UI lint 报"没有对应 SVG 资源"；现在统一标 <code>ui:</code>，lint 回到 PASS（21 个文件）。</li>
+      <li><b>新增 <code>paintbrush.svg</code></b> 到 vendored 目录；没有任何运行时依赖（图标是构建时嵌进去的）。</li>
+    </ul>
+  </section>
+</main>
+<footer>
+  确认方式：说「图标就这样」我就提交（还没有 commit）。想换：<code>glasses</code> / <code>circle-dashed</code> / <code>scan-face</code> 任选，或者你指一个新名字。
+</footer>
+<script>
+(function(){
+  var body=document.body, btnBefore=document.getElementById('btn-before'), btnAfter=document.getElementById('btn-after');
+  function state(next){
+    body.dataset.state=next;
+    btnBefore.setAttribute('aria-pressed',String(next==='before'));
+    btnAfter.setAttribute('aria-pressed',String(next==='after'));
+  }
+  btnBefore.addEventListener('click',function(){state('before');});
+  btnAfter.addEventListener('click',function(){state('after');});
+  var ICONS={"glasses": "<svg class=\"ic\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"6\" cy=\"15\" r=\"4\" /> <circle cx=\"18\" cy=\"15\" r=\"4\" /> <path d=\"M14 15a2 2 0 0 0-2-2 2 2 0 0 0-2 2\" /> <path d=\"M2.5 13 5 7c.7-1.3 1.4-2 3-2\" /> <path d=\"M21.5 13 19 7c-.7-1.3-1.5-2-3-2\" /></svg>", "paintbrush": "<svg class=\"ic\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"m14.622 17.897l-10.68-2.913\" /> <path d=\"M18.376 2.622a1 1 0 1 1 3.002 3.002L17.36 9.643a.5.5 0 0 0 0 .707l.944.944a2.41 2.41 0 0 1 0 3.408l-.944.944a.5.5 0 0 1-.707 0L8.354 7.348a.5.5 0 0 1 0-.707l.944-.944a2.41 2.41 0 0 1 3.408 0l.944.944a.5.5 0 0 0 .707 0z\" /> <path d=\"M9 8c-1.804 2.71-3.97 3.46-6.583 3.948a.507.507 0 0 0-.302.819l7.32 8.883a1 1 0 0 0 1.185.204C12.735 20.405 16 16.792 16 15\" /></svg>", "circle-dashed": "<svg class=\"ic\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M10.1 2.182a10 10 0 0 1 3.8 0\" /> <path d=\"M13.9 21.818a10 10 0 0 1-3.8 0\" /> <path d=\"M17.609 3.721a10 10 0 0 1 2.69 2.7\" /> <path d=\"M2.182 13.9a10 10 0 0 1 0-3.8\" /> <path d=\"M20.279 17.609a10 10 0 0 1-2.7 2.69\" /> <path d=\"M21.818 10.1a10 10 0 0 1 0 3.8\" /> <path d=\"M3.721 6.391a10 10 0 0 1 2.7-2.69\" /> <path d=\"M6.391 20.279a10 10 0 0 1-2.69-2.7\" /></svg>", "scan-face": "<svg class=\"ic\" width=\"17\" height=\"17\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 7V5a2 2 0 0 1 2-2h2\" /> <path d=\"M17 3h2a2 2 0 0 1 2 2v2\" /> <path d=\"M21 17v2a2 2 0 0 1-2 2h-2\" /> <path d=\"M7 21H5a2 2 0 0 1-2-2v-2\" /> <path d=\"M8 14s1.5 2 4 2 4-2 4-2\" /> <path d=\"M9 9h.01\" /> <path d=\"M15 9h.01\" /></svg>"};
+  document.getElementById('candidates').addEventListener('click',function(event){
+    var button=event.target.closest('button[data-cand]');
+    if(!button)return;
+    this.querySelectorAll('button[data-cand]').forEach(function(item){
+      item.setAttribute('aria-pressed',String(item===button));
+    });
+    var markup=ICONS[button.dataset.cand];
+    document.getElementById('maskBig').firstElementChild.outerHTML=markup.replace('width="17"','width="34"').replace('height="17"','height="34"');
+    document.getElementById('maskSmall').firstElementChild.outerHTML=markup;
+    document.getElementById('maskNav').outerHTML=markup;
+    document.getElementById('maskBig').lastElementChild.textContent='现在 · '+button.dataset.cand;
+  });
+})();
+</script>
+</body></html>

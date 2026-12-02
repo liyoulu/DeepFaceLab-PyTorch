@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><base href="/">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="cache-control" content="no-cache, no-store, must-revalidate">
+<title>第二批改动 · 合成验证与草图</title>
+<link rel="stylesheet" href="ui-kit.css?v=20261023-people-cards3">
+<link rel="stylesheet" href="css/style.css?v=20261123-model-feedback">
+<link rel="stylesheet" href="css/media-loading.css?v=20261123-model-feedback">
+<link rel="stylesheet" href="css/export-progress.css?v=20261123-simple-progress">
+<link rel="stylesheet" href="css/analysis.css?v=20261023-trimlook">
+<link rel="stylesheet" href="css/people.css?v=20261123-playback-layout">
+<style>#project-open[hidden], #project-assets[hidden], #autosave-retry[hidden] { display: none; }</style>
+<style>
+#fixture-bar{height:40px;display:flex;align-items:center;gap:var(--sp-3);padding:0 var(--sp-4);box-sizing:border-box;border-bottom:1px solid var(--hairline);color:var(--ink-2);font-size:var(--fs-1)}
+#app{height:calc(100vh - 40px)}
+#fixture-impact{font-size:var(--fs-1);color:var(--ink-2);line-height:1.6;margin:8px 0 16px}
+body:not(.stage2-proposal) #fixture-impact{display:none}
+</style></head>
+<body><script src="/tests/stage2-seed.js"></script><header id="fixture-bar"><span>合成数据 · 现有控件验证／改后草图 · 不读取真实视频</span><button id="fixture-current" class="btn btn--quiet" type="button">当前实现</button><button id="fixture-proposal" class="btn btn--quiet" type="button">改后草图</button></header>
+<div id="app">
+
+  <!-- ============================ 左栏：通栏，在工具栏之上 ============================ -->
+  <aside id="sidebar" aria-label="换脸素材">
+    <span id="workspace-name" hidden></span>
+    <div class="as-child merge-media-row">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:layers" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></svg>
+      <span>模型</span><div id="model-list"></div>
+    </div>
+    <div class="as-child merge-media-row">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:film" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M7 3v18" /> <path d="M3 7.5h4" /> <path d="M3 12h18" /> <path d="M3 16.5h4" /> <path d="M17 3v18" /> <path d="M17 7.5h4" /> <path d="M17 16.5h4" /></svg>
+      <span>视频</span><div id="video-list"></div>
+    </div>
+    <div id="project-assets" aria-label="项目素材" hidden></div>
+    <button id="project-open" class="btn btn--quiet" type="button" aria-haspopup="dialog" aria-controls="project-dialog" hidden><span id="project-title">素材与恢复</span></button>
+  </aside>
+  <input id="video-import-input" type="file" accept=".mp4,.avi,.mov,.mkv,.webm,.m4v" multiple hidden>
+  <div id="video-drop-hint" hidden role="status">松开以导入视频</div>
+  <div id="status-indicator" class="status-toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ============================ 中间：工具栏 + 预览 + 时间轴 ============================ -->
+    <header id="title-bar" class="chrome">
+      <button id="project-save" type="button" hidden>保存</button><span id="project-save-state" role="status" hidden></span><button id="autosave-retry" class="btn btn--quiet" type="button" hidden>保存失败 · 重试</button>
+      <div class="chrome__spacer"></div><button id="inspector-toggle" class="btn btn--quiet" aria-expanded="false" aria-controls="params-panel">参数</button>
+      <div class="chrome__actions">
+        <div class="playback-tools">
+          <button id="play-toggle" class="chrome__toggle" type="button" aria-pressed="true" aria-label="合成逐帧" title="合成逐帧：等当前帧算完再前进 · 点击切到连续播放"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="ui:film-stack" aria-hidden="true"><path d="M6 2h14a2 2 0 0 1 2 2v14"/><rect x="2" y="6" width="16" height="16" rx="2"/><path d="M6 6v16M14 6v16M2 10h4M2 14h16M2 18h4M14 10h4M14 18h4"/></svg></button>
+
+        </div>
+        <div class="chrome__group" role="group" aria-label="检查与修复">
+        <button id="analysis-open" class="chrome__toggle" type="button" aria-haspopup="dialog" aria-label="诊断"
+              title="诊断 · 检查这段哪里没换上，并局部修好；也可右键时间轴片段">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:activity" aria-hidden="true"><path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2"/></svg>
+      </button>
+        <button id="alignment-open" class="chrome__toggle" type="button" aria-haspopup="dialog" aria-controls="alignment-dialog" aria-expanded="false" aria-label="五官校正（手动兜底）" title="五官校正 · 自动对齐未通过时，修正关键帧并纠正前后帧"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:scan-face" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M8 14s1.5 2 4 2 4-2 4-2"/><path d="M9 9h.01"/><path d="M15 9h.01"/></svg></button>
+        <button id="identity-fix" class="chrome__toggle" type="button" aria-haspopup="dialog"
+              aria-expanded="false" aria-controls="identity-fix-pop"
+              title="身份匹配 · 修复闪脸（推荐阈值 + 局部应用）" aria-label="身份匹配修复">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:user-search" aria-hidden="true"><circle cx="10" cy="8" r="5"/><path d="m21 21-5.2-5.2"/><path d="M7 8h6"/></svg>
+        </button>
+
+        </div>
+        <button class="chrome__toggle" id="sw-cols" type="button" aria-pressed="false"
+        title="三栏布局" aria-label="三栏布局">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:columns-3" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M9 3v18" /> <path d="M15 3v18" /></svg>
+        </button>
+        <button class="chrome__toggle" id="sw-orient" type="button" aria-pressed="false"
+        title="上下两栏" aria-label="上下两栏">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:rows-2" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M3 12h18" /></svg>
+        </button>
+      <button id="btn-export" class="chrome__toggle chrome__toggle--export" type="button"
+              title="批量导出" aria-label="批量导出">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:upload" aria-hidden="true"><path d="M12 3v12" /> <path d="m17 8-5-5-5 5" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /></svg>
+      </button>
+      </div>
+    </header>
+
+<div id="identity-fix-pop" class="idpop" role="dialog" aria-label="身份匹配修复" hidden>
+  <p class="idpop__head" id="identity-fix-headline"></p>
+  <p class="idpop__note" id="identity-fix-detail"></p>
+  <div class="idpop__row">
+    <label class="idpop__label" for="identity-fix-range">作用范围</label>
+    <input id="identity-fix-range" class="idpop__input" type="text" placeholder="1204-1206, 3200-3218">
+  </div>
+  <div class="idpop__actions" id="identity-fix-actions"></div>
+  <button type="button" class="btn btn--quiet" id="identity-fix-marquee">在时间轴上框选</button>
+  <p class="idpop__hint">推荐值只作用于断裂帧，其余帧保持当前阈值。</p>
+</div>
+
+  <div id="center">
+    <div id="main-content">
+      <div id="preview-area">
+        <div id="preview-original" class="preview-panel">
+          <span class="preview-panel__label">原图</span>
+          <video id="video-original" class="preview-video" muted playsinline preload="auto" style="display:none;"></video>
+          <canvas id="canvas-original"></canvas>
+          <span class="preview-panel__info num" id="frame-info"></span>
+          <div class="panel-loading" id="loading-original" style="display:none;">
+            <div class="panel-spinner"></div><div class="panel-loading-label">载入中</div>
+          </div>
+        </div>
+
+        <div id="preview-splitter-left" class="splitter splitter--left" role="separator" aria-label="调整原图宽度"></div>
+
+        <div id="preview-detection" class="preview-panel">
+          <span class="preview-panel__label">检测</span>
+          <span class="preview-panel__label preview-panel__live-label">原画 · 连续播放</span>
+          <canvas id="canvas-detection"></canvas><div class="preview-panel__empty"><span>导入视频，开始剪辑和处理人物</span><div class="preview-panel__actions"><div class="btn-split"><button id="empty-import-video" class="btn btn--primary" type="button" title="读取剪贴板中的视频完整路径并自动导入">从剪贴板读取</button><button id="empty-import-more" class="btn btn--primary btn-split__more" type="button" aria-haspopup="menu" aria-label="其他打开方式" title="其他打开方式：上传视频、浏览目录"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button></div></div></div>
+          <span class="preview-panel__info num" id="face-count"></span>
+          <div class="panel-loading" id="loading-detection" style="display:none;">
+            <div class="panel-spinner"></div><div class="panel-loading-label">载入中</div>
+          </div>
+        </div>
+
+        <div id="preview-splitter" role="separator" aria-label="调整面板宽度"></div>
+
+        <div id="preview-swapped" class="preview-panel">
+          <span class="preview-panel__label">合成
+            <span class="preview-panel__playback-note">· 选定帧</span>
+            <button id="btn-download-swapped" class="preview-download-btn" type="button" title="下载全分辨率">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:download" aria-hidden="true"><path d="M12 15V3" /> <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" /> <path d="m7 10 5 5 5-5" /></svg>
+            </button>
+          </span>
+          <canvas id="canvas-swapped"></canvas>
+
+          <div id="pz-minimap" title="拖动小框或点击移动视野">
+            <canvas id="pz-mini-thumb"></canvas>
+            <div id="pz-mini-box"></div>
+          </div>
+          <div id="pz-hud">
+            <button id="pz-fit" type="button" title="适配窗口，退出人脸聚焦">适配</button>
+            <button id="pz-face" type="button" aria-pressed="false" title="聚焦人脸，自动跟随主脸">聚焦</button>
+            <span id="pz-pct" class="num">100%</span>
+            <button id="pz-zin" type="button" title="放大" aria-label="放大">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:plus" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg>
+            </button>
+            <button id="pz-zout" type="button" title="缩小" aria-label="缩小">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:minus" aria-hidden="true"><path d="M5 12h14" /></svg>
+            </button>
+          </div>
+          <div class="debug-grid" id="debug-grid" style="display:none;"></div>
+          <div class="panel-loading" id="loading-swapped" style="display:none;">
+            <div class="panel-spinner"></div><div class="panel-loading-label">合成中</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="frame-jumper" role="group" aria-label="时间轴工具栏">
+        <div class="frame-jumper__left">
+          <div class="frame-jumper__input">
+            <input type="text" id="frame-input" value="0" aria-label="跳转到帧">
+            <span class="frame-jumper__sep">/</span>
+            <span id="frame-total" class="num">0</span>
+          </div>
+
+        </div>
+        <div id="transport-controls" class="transport"></div>
+
+        <div class="frame-jumper__right">
+          <span id="timecode" class="num">00:00.00</span>
+          <button id="zoom-out" class="btn btn--icon btn--quiet" type="button" title="缩小时间轴" aria-label="缩小时间轴">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:zoom-out" aria-hidden="true"><circle cx="11" cy="11" r="8" /> <line x1="21" x2="16.65" y1="21" y2="16.65" /> <line x1="8" x2="14" y1="11" y2="11" /></svg>
+          </button>
+          <button id="zoom-in" class="btn btn--icon btn--quiet" type="button" title="放大时间轴" aria-label="放大时间轴">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:zoom-in" aria-hidden="true"><circle cx="11" cy="11" r="8" /> <line x1="21" x2="16.65" y1="21" y2="16.65" /> <line x1="11" x2="11" y1="8" y2="14" /> <line x1="8" x2="14" y1="11" y2="11" /></svg>
+          </button>
+          <label class="timeline-zoom-control" for="timeline-zoom">缩放 <input id="timeline-zoom" type="range" min="0" max="7" step=".01" value="0" aria-label="时间轴缩放"></label>
+          <button id="timeline-fit" class="btn btn--quiet" type="button" title="缩放时间轴，让完整视频显示在当前宽度内；不改变片段长度">显示全片</button>
+          <button id="tl-collapse" class="btn btn--icon btn--quiet" type="button"
+                  title="展开或收起附加轨道" aria-label="展开或收起附加轨道" aria-expanded="true">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:chevron-down" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+          </button>
+        </div>
+      </div>
+
+    <div id="timeline">
+      <div id="cut-toolbar" class="cut-tools" role="toolbar" aria-label="片段剪辑操作" hidden>
+        <section id="auto-identity" class="identity-task" hidden aria-label="人物分析任务">
+          <button id="auto-identity-run" type="button" class="btn btn--quiet">分析当前素材</button>
+          <button id="auto-identity-cancel" type="button" class="btn btn--quiet" hidden>取消分析</button>
+          <span id="auto-identity-status" role="status" aria-live="polite"></span>
+          <button id="identity-review-open" type="button" class="btn btn--quiet">待检查</button>
+          <details id="auto-identity-more" class="identity-task-more"><summary>分析选项</summary><button id="auto-identity-disable" type="button" class="btn btn--quiet" hidden>停用自动恢复</button></details>
+        </section>
+        <button id="cut-repair" type="button" class="chrome__toggle" aria-haspopup="dialog" aria-label="修复片段" title="修复时间轴上选中的片段"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:wrench" aria-hidden="true"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z" /></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-in" data-cut-action="in" aria-label="入点" title="设置入点 · I"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="ui:edit-in" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="square" stroke-width="2"><path d="M8 4v16M8 4H3M8 20H3" stroke-dasharray="0.1 3" stroke-linecap="round"/><path d="M16 4v16M16 4h5M16 20h5"/></g></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-out" data-cut-action="out" aria-label="出点" title="设置出点 · O"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="ui:edit-out" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="square" stroke-width="2"><path d="M8 4v16M8 4H3M8 20H3"/><path d="M16 4v16M16 4h5M16 20h5" stroke-dasharray="0.1 3" stroke-linecap="round"/></g></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-split" data-cut-action="split" aria-label="切分" title="在播放头切分 · B"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:scissors" aria-hidden="true"><circle cx="6" cy="6" r="3" /><path d="M8.12 8.12 12 12" /><path d="M20 4 8.12 15.88" /><circle cx="6" cy="18" r="3" /><path d="M14.8 14.8 20 20" /></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-add" data-cut-action="add" aria-label="新增片段标记" title="新增片段标记 · +"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:plus" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg></button>
+        <button type="button" class="chrome__toggle" id="btn-add-angle" title="添加角度段（按角度检测）" aria-label="添加角度段">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="ui:angle-segment" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2"><path d="M3 20h18"/><path d="M3 17v6"/><path d="M21 17v6"/><path d="M7 14a6.5 6.5 0 0 1 10 0"/></g></svg>
+        </button>
+        <button type="button" class="chrome__toggle" id="cut-delete" data-cut-action="delete" aria-label="删除片段" title="删除选中片段 · Delete"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:trash-2" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-invert" data-cut-action="invert" aria-label="反转保留范围" title="反转保留范围：把「保留」和「剪掉」互换 · 可撤销"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:contrast" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path fill="currentColor" d="M12 18a6 6 0 0 0 0-12z"/></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-scan-original" disabled aria-label="自动保留无脸片段" title="逐帧检测并忽略无脸片段 · CPU · 支持撤销"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:user-round-x" aria-hidden="true"><path d="m16.5 16.5 5 5M2 21a8 8 0 0 1 11.531-7.18M21.5 16.5l-5 5"/><circle cx="10" cy="8" r="5"/></svg></button>
+        <span class="cut-tools__sep" role="separator" aria-orientation="vertical"></span>
+        <button type="button" class="chrome__toggle" id="cut-undo" data-cut-action="undo" aria-label="撤销剪辑" title="撤销剪辑 · Ctrl/⌘ Z"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:undo-2" aria-hidden="true"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></svg></button>
+        <button type="button" class="chrome__toggle" id="cut-redo" data-cut-action="redo" aria-label="重做剪辑" title="重做剪辑 · Ctrl/⌘ Shift Z"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:redo-2" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="m15 14l5-5l-5-5"/><path d="M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5 20H13"/></g></svg></button>
+        <div class="cut-tools__status">
+          <div id="timeline-task-status" hidden>
+            <div id="no-face-scan-bar" hidden><span id="no-face-scan-status" role="status"></span><button id="no-face-scan-action" type="button" class="btn btn--quiet" hidden></button></div>
+            <button id="auto-chip" type="button" hidden></button>
+            <span id="timeline-background-analysis" role="status" hidden></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="track track--video" role="group" aria-label="视频轨">
+        <div class="track-content" id="track-video">
+          <div id="cut-overlay" role="group" aria-label="保留片段" hidden></div>
+
+        </div>
+      </div>
+
+      <div class="track track--faces" role="group" aria-label="人脸片段轨">
+        <div class="track-content" id="track-faces"></div>
+      </div>
+
+      <div class="track track--angle" role="group" aria-label="角度段轨">
+        <div class="track-content" id="track-angle"></div>
+      </div>
+
+      <div class="track track--scrollbar" role="group" aria-label="时间轴水平导航">
+        <div class="track-content" id="track-scrollbar" tabindex="0" aria-label="平移时间轴可视范围"></div>
+      </div>
+
+      <div class="playhead" id="playhead" aria-hidden="true"></div>
+      <div id="timeline-legend"></div>
+
+    </div>
+  </div>
+
+  <!-- ============================ 右栏：通栏检查器 ============================ -->
+  <aside id="params-panel" aria-label="参数检查器">
+      <div id="insp-tabs">
+      <div class="seg seg--icons" role="tablist" aria-label="参数分区">
+        <button class="seg__item" data-pane="insp-merge" aria-selected="false" role="tab"
+                title="合成参数" aria-label="合成参数">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:layers" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z" /> <path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12" /> <path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17" /></svg>
+        </button>
+        <button class="seg__item" data-pane="insp-detect" aria-selected="false" role="tab"
+                title="检测参数" aria-label="检测参数">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:scan-face" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M8 14s1.5 2 4 2 4-2 4-2" /> <path d="M9 9h.01" /> <path d="M15 9h.01" /></svg>
+        </button>
+        <button class="seg__item" data-pane="insp-face" aria-selected="true" role="tab"
+                title="多人物处理" aria-label="多人物处理">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:users-round" aria-hidden="true"><path d="M18 21a8 8 0 0 0-16 0" /> <circle cx="10" cy="8" r="5" /> <path d="M22 20c0-3.37-2-6.5-4-8a5 5 0 0 0-.45-8.3" /></svg>
+        </button>
+      </div>
+
+    </div>
+
+    <!-- 合成 -->
+    <div id="insp-merge" class="insp-pane" role="tabpanel" hidden>
+      <div id="merge-params"></div>
+    </div>
+
+    <!-- 检测 -->
+    <div id="insp-detect" class="insp-pane" role="tabpanel" hidden>
+      <div class="kicker">检测器</div>
+      <div class="igroup">
+        <div class="irow">
+          <span class="irow__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:scan-face" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2" /> <path d="M17 3h2a2 2 0 0 1 2 2v2" /> <path d="M21 17v2a2 2 0 0 1-2 2h-2" /> <path d="M7 21H5a2 2 0 0 1-2-2v-2" /> <path d="M8 14s1.5 2 4 2 4-2 4-2" /> <path d="M9 9h.01" /> <path d="M15 9h.01" /></svg>
+          </span>
+          <span class="irow__label">检测器</span>
+          <select id="detector-select" class="select--quiet" aria-label="检测器" title="整帧视频首选 TinyMog；近景大脸试 YoloV11nFace；远景小脸用 RetinaFace_10g"></select>
+        </div>
+        <div class="irow">
+          <span class="irow__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:grip" aria-hidden="true"><circle cx="12" cy="5" r="1" /> <circle cx="19" cy="5" r="1" /> <circle cx="5" cy="5" r="1" /> <circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /> <circle cx="12" cy="19" r="1" /> <circle cx="19" cy="19" r="1" /> <circle cx="5" cy="19" r="1" /></svg>
+          </span>
+          <span class="irow__label">标记器</span>
+          <select id="landmarker-select" class="select--quiet" aria-label="标记器" title="默认 insightface-2d106det；侧脸、大角度多的素材换 3DFAN-4"></select>
+        </div>
+        <div class="irow">
+          <span class="irow__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="ui:face-outline" aria-hidden="true"><path d="M12 3.5c4.4 0 7.5 3.2 7.5 7.5 0 3.1-1.3 6.1-3.6 8-.9.7-2.3 1.5-3.9 1.5s-3-.8-3.9-1.5c-2.3-1.9-3.6-4.9-3.6-8 0-4.3 3.1-7.5 7.5-7.5Z" /></svg>
+          </span>
+          <span class="irow__label">脸型</span>
+          <select id="face-type-select" class="select--quiet" aria-label="脸型"></select>
+        </div>
+        <div class="irow">
+          <span class="irow__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:git-branch" aria-hidden="true"><path d="M15 6a9 9 0 0 0-9 9V3" /> <circle cx="18" cy="6" r="3" /> <circle cx="6" cy="18" r="3" /></svg>
+          </span>
+          <span class="irow__label">检测模式</span>
+          <select id="detect-mode-select" class="select--quiet" aria-label="检测模式" title="总是重新检测更稳但更慢；DFL 标准按缓存跳过，只在没结果时重跑">
+            <option value="always">总是重新检测</option>
+            <option value="skip_dfl">DFL 标准跳过</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="kicker">裁切</div>
+      <div class="igroup">
+        <div class="irow">
+          <span class="irow__icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:circle-dashed" aria-hidden="true"><path d="M10.1 2.18a9.93 9.93 0 0 1 3.8 0"/><path d="M17.6 3.71a9.95 9.95 0 0 1 2.69 2.7"/><path d="M21.82 10.1a9.93 9.93 0 0 1 0 3.8"/><path d="M20.29 17.6a9.95 9.95 0 0 1-2.7 2.69"/><path d="M13.9 21.82a9.94 9.94 0 0 1-3.8 0"/><path d="M6.4 20.29a9.95 9.95 0 0 1-2.69-2.7"/><path d="M2.18 13.9a9.93 9.93 0 0 1 0-3.8"/><path d="M3.71 6.4a9.95 9.95 0 0 1 2.7-2.69"/></svg>
+          </span>
+          <span class="irow__label">人脸留边</span>
+          <span class="field--num" data-param="face_margin" data-min="0" data-max="200" data-step="1"
+                title="上下拖动微调，Shift 十倍">
+            <input class="param-slider__input" type="text" value="40" aria-label="人脸留边">
+            <span class="field__unit">%</span>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 人脸 -->
+    <div id="insp-face" class="insp-pane" role="tabpanel">
+      <div class="kicker kicker--row">多人物处理 <span id="face-db-count" class="chip" hidden></span></div>
+      <div id="face-db-list"></div>
+      <details id="asset-inspector" class="identity-advanced" hidden><summary>单人视频</summary><div id="asset-inspector-content"></div></details>
+      <details id="people-advanced" class="identity-advanced" hidden><summary>高级识别设置</summary><div class="form-group"><label class="form-label" for="identity-threshold">人物匹配阈值</label><input id="identity-threshold" class="form-input" type="number" min="0.30" max="0.90" step="0.01" value="0.50" aria-describedby="identity-threshold-help"><p id="identity-threshold-help" class="export-note">仅用于指定人物；数值越低，匹配越宽松。</p></div></details>
+      <button id="btn-face-return-export" type="button" class="btn btn--quiet" hidden>返回导出设置</button>
+    </div>
+
+    <section id="insp-review" class="insp-pane" role="region" aria-label="检查人物问题" hidden>
+      <div class="review-heading"><span class="kicker">此处问题</span><button id="review-close" type="button" class="btn btn--quiet">返回编辑</button></div>
+      <p id="review-feedback" role="status" aria-live="polite"></p>
+      <button id="review-retry" type="button" class="btn btn--quiet" hidden>重试检查状态</button>
+      <p id="auto-review-title"></p>
+      <p id="review-scope" class="export-note"></p>
+      <div class="auto-review-actions"><button id="auto-review-previous" type="button" class="btn btn--quiet">上一处</button><button id="auto-review-next" type="button" class="btn btn--quiet">下一处</button></div>
+      <div id="auto-review-images" aria-label="事件上下文，点击定位画面"></div>
+      <p id="review-frame" class="export-note"></p>
+      <div id="auto-review-candidates" class="review-candidates" aria-label="当前帧的人脸"></div>
+      <div id="review-face-actions">
+        <label for="auto-review-person">将所选人脸确认为</label>
+        <select id="auto-review-person" class="form-input select"></select>
+        <button id="auto-review-confirm" type="button" class="btn">确认此人脸</button>
+        <button id="auto-review-ignore" type="button" class="btn btn--quiet">忽略此误检</button>
+      </div>
+      <button id="auto-review-original" type="button" class="btn btn--quiet">忽略这段</button>
+      <details id="review-index"><summary id="review-index-summary">检查列表与批量处理</summary>
+        <label for="review-filter">显示问题</label><select id="review-filter" class="form-input select"><option value="">全部待检查</option><option value="unknown">人物待定</option></select>
+        <label><input id="review-show-resolved" type="checkbox">显示已处理</label>
+        <div id="review-event-list"></div>
+        <p id="review-batch-scope" class="export-note"></p>
+        <button id="auto-review-batch-original" type="button" class="btn btn--quiet" disabled>忽略所选</button>
+      </details>
+    </section>
+
+  </aside>
+</div>
+
+<!-- ============================ 导出：设置 ============================ -->
+<div id="layer-settings" class="export-layer">
+  <div class="export-card">
+    <div class="card-scroll">
+      <h2>导出设置</h2>
+      <div class="export-overview">
+        <p id="cut-export-summary"></p>
+        <p id="export-model-summary"></p>
+      </div>
+      <p id="cut-export-error" class="export-error" role="alert" hidden></p>
+      <div class="form-group">
+        <div class="export-field-heading"><span class="form-label">人物处理</span><button id="btn-export-identities" type="button" class="btn btn--quiet">编辑多人物处理</button></div>
+        <select id="export-scope" class="form-input select" hidden aria-hidden="true" tabindex="-1" disabled><option value="segments" disabled>按时间轴片段的人物模式</option><option value="all">全部检测到的人脸，使用当前模型</option><option value="selected">只换人脸库中选定的人物</option></select>
+        <p id="export-people-summary" class="export-note"></p>
+      </div>
+      <div class="export-settings-grid">
+      <div class="form-group">
+        <label class="form-label" for="layer-export-mode">导出模式</label>
+        <select id="layer-export-mode" class="form-input select"><option value="full">标准导出</option><option value="chunked">分片导出（节省缓存）</option></select>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="layer-export-encoder">编码器</label>
+        <select id="layer-export-encoder" class="form-input select">
+          <option value="h264_nvenc">H.264 · NVIDIA GPU</option>
+          <option value="libx264">H.264 · CPU</option>
+        </select>
+      </div>
+      </div>
+      <div id="export-storage-options" class="export-storage-options" hidden>
+        <label class="form-label" for="layer-export-buffer">临时缓存位置</label>
+        <input id="layer-export-buffer" class="form-input" type="text" placeholder="默认与输出视频同盘，建议使用 SSD">
+        <div class="export-number-options">
+          <label>使用空闲空间（%）<input id="layer-export-freefrac" class="form-input" type="number" min="5" max="90" step="5" value="25"></label>
+          <label>单片缓存上限（GB）<input id="layer-export-maxgb" class="form-input" type="number" min="1" max="200" step="1" value="20"></label>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label" for="export-path">输出路径</label>
+        <input id="export-path" class="form-input" type="text" placeholder="默认：源文件名_result.mp4">
+      </div>
+      <details class="export-advanced">
+        <summary>更多选项</summary>
+
+        <label class="export-checkbox"><input type="checkbox" id="layer-export-gpu" checked>使用 GPU 解码（不可用时自动回退）</label>
+        <div class="form-group"><label class="form-label" for="export-workers">处理进程数（0 为自动）</label><input id="export-workers" class="form-input" type="number" min="0" max="16" value="0"></div>
+      </details>
+      <p id="export-preflight-status" class="export-note export-preflight" role="status" aria-live="polite"></p>
+    </div>
+  </div>
+</div>
+
+<!-- ============================ 导出：进度 ============================ -->
+<div id="layer-progress" class="export-layer">
+  <div class="export-card">
+    <div class="card-scroll">
+      <div class="export-progress-heading"><h2 id="export-progress-title">正在导出视频</h2><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:film" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M17 3v18M3 7.5h4M3 16.5h4M17 7.5h4M17 16.5h4M3 12h18"/></svg></div>
+      <div class="export-output"><strong id="export-output-name">准备导出</strong><p id="export-output-specs"></p></div>
+      <div class="export-progress-numbers"><strong id="export-primary-value">准备中</strong><span id="export-progress-estimate" class="export-progress-estimate">正在准备导出</span></div>
+      <span id="export-progress-caption" class="export-progress-caption">当前阶段进度</span>
+      <div id="export-primary-track" class="export-primary-track" role="progressbar" aria-label="当前阶段进度" data-indeterminate="true"><div id="export-primary-fill" class="export-primary-fill"></div></div>
+      <div class="export-current-phase"><span class="export-phase-mark" aria-hidden="true"></span><span id="export-current-phase">准备导出</span><span id="export-stage-count"></span></div>
+      <p id="export-status-line" class="export-note" role="status" aria-live="polite"></p>
+    </div>
+    <div class="export-actions">
+      <button id="btn-cancel-export" class="btn btn--danger" type="button">取消导出</button>
+      <a id="export-download" class="export-download" hidden>下载视频</a>
+      <button id="btn-export-back" class="btn btn--primary" type="button">隐藏面板</button>
+    </div>
+  </div>
+</div>
+
+<!-- 固定底栏 -->
+<div id="fixed-export" class="export-fixed-bar">
+  <button id="btn-back-settings" class="btn btn--quiet export-fixed-btn export-fixed-btn--secondary" type="button">返回</button>
+  <button id="btn-start-export" class="btn btn--primary export-fixed-btn export-fixed-btn--accent" type="button">开始导出</button>
+</div>
+
+<div id="merge-settings-footer" hidden><button id="merge-settings-open" class="as-item" type="button" aria-haspopup="dialog" aria-controls="global-settings-dialog"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:settings" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="M9.671 4.136a2.34 2.34 0 0 1 4.659 0a2.34 2.34 0 0 0 3.319 1.915a2.34 2.34 0 0 1 2.33 4.033a2.34 2.34 0 0 0 0 3.831a2.34 2.34 0 0 1-2.33 4.033a2.34 2.34 0 0 0-3.319 1.915a2.34 2.34 0 0 1-4.659 0a2.34 2.34 0 0 0-3.32-1.915a2.34 2.34 0 0 1-2.33-4.033a2.34 2.34 0 0 0 0-3.831A2.34 2.34 0 0 1 6.35 6.051a2.34 2.34 0 0 0 3.319-1.915"/><circle fill="currentColor" cx="12" cy="12" r="3"/></g></svg><span>设置</span></button></div>
+<dialog id="global-settings-dialog" class="global-settings" aria-labelledby="global-settings-title">
+  <div class="global-settings__heading"><h2 id="global-settings-title">全局设置</h2><button id="merge-settings-close" class="chrome__toggle" type="button" aria-label="关闭全局设置" title="关闭 · Esc" autofocus><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:x" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <fieldset class="global-settings__section"><legend>预览</legend><div class="igroup">
+    <label class="irow global-settings__row"><span class="irow__label">检测分辨率</span><select id="settings-resolution" class="select--quiet" aria-label="检测分辨率" title="只影响检测速度：1/2 快一倍但小脸容易漏，1:1 最稳"><option value="1">原始 · 1:1</option><option value="0.5">1/2</option><option value="0.25">1/4</option><option value="0.125">1/8</option></select></label>
+    <label class="irow global-settings__row"><span class="irow__label">合成逐帧速度</span><select id="settings-merge-rate" class="select--quiet" aria-label="合成逐帧速度" title="预览播放的上限速度；算不过来时会等当前帧，不会掉帧"><option value="2">2 帧/秒</option><option value="4">4 帧/秒</option><option value="8">8 帧/秒</option></select></label>
+  </div></fieldset>
+
+  <p class="global-settings__note">检测分辨率不改变导出尺寸；逐帧速度为上限，计算较慢时等待当前帧。</p>
+  <fieldset class="global-settings__section"><legend>使用帮助</legend>
+    <p class="global-settings__note">在实际操作中了解导入视频、人物参考与换脸结果检查。每类提示只介绍一次，可随时结束。</p>
+    <button id="guide-restart" class="btn btn--quiet" type="button">重新开始新手引导</button>
+  </fieldset>
+</dialog>
+
+<dialog id="video-browse-dialog" class="global-settings vbrowse" aria-labelledby="video-browse-title">
+  <div class="global-settings__heading"><h2 id="video-browse-title">从本机打开视频</h2><button id="video-browse-close" class="chrome__toggle" type="button" aria-label="关闭" title="关闭 · Esc"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:x" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 6L6 18M6 6l12 12"/></svg></button></div>
+  <form id="video-browse-form" class="vbrowse__path"><input id="video-browse-path" class="vbrowse__input" type="text" spellcheck="false" autocomplete="off" aria-label="目录或视频路径" placeholder="D:\ 或 C:\videos\a.mp4"><button class="btn btn--quiet" type="submit">转到</button></form>
+  <div id="video-browse-list" class="vbrowse__list" role="group" aria-label="目录内容"></div>
+  <p class="global-settings__note">直接引用原文件，不复制、不占额外空间。路径栏也认 file:/// 和带引号的写法。</p>
+</dialog>
+
+<dialog id="project-dialog" class="global-settings project-dialog" aria-labelledby="project-dialog-title">
+  <div class="global-settings__heading"><h2 id="project-dialog-title">素材与恢复</h2><button id="project-close" class="btn btn--quiet" type="button" autofocus>关闭</button></div>
+  <label hidden>项目名称<input id="project-name" class="vbrowse__input" type="text" aria-label="项目名称"></label>
+  <div class="project-actions" hidden><button id="project-new" class="btn btn--quiet" type="button">新建项目</button><button id="project-save-copy" class="btn btn--quiet" type="button">另存副本</button><button id="project-download" class="btn btn--quiet" type="button">导出项目文件</button><button id="project-import-open" class="btn btn--quiet" type="button">从文件打开</button><input id="project-import" type="file" accept=".json,.merge.json" hidden></div>
+  <p id="project-message" role="status">在这里检查素材、重新链接，或恢复已有记录。</p>
+  <div id="project-dialog-assets" aria-label="当前项目素材"></div>
+  <button id="project-recover-legacy" class="btn btn--quiet" type="button" hidden>恢复旧 editor 草稿为副本</button>
+  <div id="project-list" aria-label="磁盘项目列表"></div>
+  <section id="project-relink" hidden><h3>重新链接素材</h3><p id="project-relink-note"></p><form id="project-relink-form"><input id="project-relink-path" class="vbrowse__input" aria-label="新素材路径" type="text" required><button type="submit" class="btn btn--quiet">检查并重新链接</button></form></section>
+</dialog>
+<script src="js/identity-ui.js?v=20261124-people-wording"></script>
+
+
+
+
+
+<script src="js/preview.js?v=20261123-inherit-layout"></script>
+<script src="js/cut-segments.js?v=20261023-timeline-seams"></script>
+  <script src="js/sequence-model.js?v=20261027-sequence4"></script>
+<script src="js/identity-review.js?v=20261101-focused-tips1"></script>
+  <script src="js/cut-sequence.js?v=20261123-no-face-background"></script>
+  <script src="js/cut-editor.js?v=20261123-export-prepare"></script>
+
+<script src="js/timeline.js?v=20261123-selected-frame"></script>
+<script src="js/selectmenu.js?v=20261022-original-segments"></script>
+<script src="js/params.js?v=20261023-toolbar-groups"></script>
+
+<script src="/app-shell.js"></script>
+
+<script src="js/app.js?v=20261124-people-wording"></script>
+<script src="js/toolbar.js?v=20261101-clipboard-card1"></script>
+<script src="js/global-settings.js?v=20261020settings-list"></script>
+
+<link rel="stylesheet" href="css/alignment.css?v=20261022-toolbar">
+
+
+
+<script src="js/onboarding.js?v=20261123-people-copy"></script>
+<script src="/tests/stage2-boot.js"></script></body>
+</html>

@@ -1,0 +1,18 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm');
+const resolution={id:'settings-resolution',value:'0.5'},rate={id:'settings-merge-rate',value:'4'};
+const handlers={},storage=new Map([['ms_merge_play_rate','8']]);let saved=0,loads=[],focus=false,syncs=0;
+const dialog={addEventListener:(name,fn)=>handlers[name]=fn,showModal(){this.open=true;},close(){this.open=false;handlers.close?.();}};
+const button={},footer={hidden:true},shell={appendChild(node){this.child=node;}},close={};
+const active={isConnected:true,focus(){focus=true;}};
+const nodes={'global-settings-dialog':dialog,'merge-settings-open':button,'merge-settings-footer':footer,'app-shell':shell,'merge-settings-close':close,'settings-resolution':resolution,'settings-merge-rate':rate};
+const app={state:{mergePlayRate:4,resScale:.5,currentFrame:0,videoPath:'clip.mp4'},_saveState(){saved++;},loadFrame:n=>loads.push(n)};
+const context=vm.createContext({window:{SelectMenu:{syncAll(){syncs++;}}},App:app,localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},document:{getElementById:id=>nodes[id],activeElement:active}});
+vm.runInContext(fs.readFileSync('MergeStudio/ui/js/global-settings.js','utf8'),context);const settings=context.window.MergeSettings;
+settings.init();assert.equal(shell.child,footer);assert.equal(footer.hidden,false);assert.equal(app.state.mergePlayRate,8);assert.equal(resolution.value,'0.5');assert.equal(rate.value,'8');
+button.onclick();assert.equal(dialog.open,true);
+let escapeStopped=false;handlers.keydown({key:'Escape',stopPropagation(){escapeStopped=true;}});assert.equal(escapeStopped,true);
+resolution.value='.25';handlers.change({target:resolution});assert.equal(app.state.resScale,.25);assert.equal(saved,1);assert.deepEqual(loads,[0]);
+rate.value='2';handlers.change({target:rate});assert.equal(app.state.mergePlayRate,2);assert.equal(storage.get('ms_merge_play_rate'),'2');assert.equal(syncs,4);
+close.onclick();assert.equal(dialog.open,false);assert.equal(focus,true);
+app.state.resScale=1;settings.sync();assert.equal(resolution.value,'1');assert.equal(rate.value,'2');assert.equal(syncs,5);
+console.log('Global settings: compact select rows, pinned footer, modal open/close and focus restore, persisted frame rate, resolution save and frame-zero refresh passed');

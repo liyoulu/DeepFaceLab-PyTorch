@@ -1,0 +1,32 @@
+.media-loading {position:absolute;inset:0;z-index:110;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-3);padding:var(--sp-5);background:var(--card);color:var(--ink);text-align:center;pointer-events:none}
+.media-loading[hidden] {display:none}
+.media-loading>span:not(.media-loading-spinner) {color:var(--ink-2);max-width:100%;overflow-wrap:anywhere}
+.media-loading progress {width:min(260px,80%);height:6px;accent-color:var(--accent)}
+.media-loading-spinner {display:block;width:22px;height:22px;border:2px solid var(--hairline-strong);border-top-color:var(--ink);border-radius:50%}
+@media(prefers-reduced-motion:no-preference) {.media-loading-spinner {animation:media-loading-spin .8s linear infinite}}
+@keyframes media-loading-spin {to {transform:rotate(360deg)}}
+
+/* Clipboard import keeps the full detected path visible throughout nested loading. */
+.media-loading--clipboard {inset:auto;left:50%;top:50%;transform:translate(-50%,-50%);width:420px;max-width:calc(100% - 32px);max-height:calc(100% - 24px);overflow-y:auto;box-sizing:border-box;background:var(--panel);border:1px solid var(--hairline-strong);border-radius:var(--r-3);box-shadow:var(--shadow-float);pointer-events:auto}
+.media-loading [hidden] {display:none}
+.media-loading p {margin:0;color:var(--ink-2);font-size:var(--fs-1);line-height:1.6;overflow-wrap:anywhere}
+.media-loading--clipboard>span:not(.media-loading-spinner) {display:block;box-sizing:border-box;width:100%;padding:var(--sp-2);background:var(--inset);border-radius:var(--r-1);text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text}
+.media-loading--clipboard[data-state=error] {border-color:var(--caution)}
+.media-loading-actions {display:flex;gap:var(--sp-2);flex-wrap:wrap}
+
+.media-loading--model {
+  inset: var(--sp-3) var(--sp-3) auto auto;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  column-gap: var(--sp-2);
+  row-gap: 2px;
+  max-width: min(260px, calc(100% - 2 * var(--sp-3)));
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-2);
+  background: var(--panel);
+  box-shadow: var(--shadow-float);
+  font-size: var(--fs-1);
+  text-align: start;
+}
+.media-loading--model .media-loading-spinner {grid-row: span 2;width:16px;height:16px}
+.media-loading--model > span:not(.media-loading-spinner) {grid-column:2}

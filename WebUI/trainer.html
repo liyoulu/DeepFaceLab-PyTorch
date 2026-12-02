@@ -1,0 +1,3028 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>看板</title>
+	<link rel="stylesheet" href="/ui-kit.css">
+
+	<style>
+	/* font: system geometric stack (minimalist, no remote fetch) */
+	*{box-sizing:border-box;margin:0;padding:0}
+	html,body{height:100%}body{overflow:hidden;min-height:0;background:var(--page);display:flex;flex-direction:column;color:var(--ink);font-family:'SF Pro Display', 'Segoe UI Variable', 'Segoe UI',-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;font-size:var(--fs-1);font-weight:450;line-height:1.5;-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;user-select:none}
+	::selection{background:var(--accent-soft);color:var(--ink)}
+	::-webkit-scrollbar{width:6px;height:6px}
+	::-webkit-scrollbar-track{background:transparent}
+	/* 滑轨用实色 token：::-webkit-scrollbar-thumb 半透明色在 Chromium 里常常整条画不出来 */
+	::-webkit-scrollbar-thumb{background:var(--scroll-thumb);border-radius:var(--r-1);transition:background .15s}
+	::-webkit-scrollbar-thumb:hover{background:var(--scroll-thumb-hover)}
+	/* Windows 滚动条默认带上下两个小三角按钮，macOS 没有。去掉，只留细滑轨。 */
+	::-webkit-scrollbar-button{display:none;width:0;height:0}
+	/* 注意：这里不要再写 *{scrollbar-width:thin} 之类的标准属性。
+	   Chromium 里标准属性和 ::-webkit-scrollbar 同时存在时，标准属性会赢，
+	   上面这些 ::-webkit-* 规则全部失效，小三角也会跟着回来。 */
+	header{display:flex;align-items:center;gap:var(--sp-2);height:48px;padding:0 var(--sp-4);background:var(--card);border-bottom:1px solid var(--hairline);flex-shrink:0}
+	header h1{font-size:var(--fs-2);font-weight:600;color:var(--ink);letter-spacing:-.01em;white-space:nowrap}
+	.bar__spacer{flex:1 1 auto}
+	.bar__actions{display:flex;align-items:center;gap:var(--sp-1)}
+	/* 工具栏图标按钮：28x28、r6，与 MergeStudio 同一档。
+	   用 header .bar__btn 提高优先级，压住后面全局的 button{} 规则 */
+	header .bar__btn{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;border:0;border-radius:var(--r-1);background:transparent;color:var(--ink-2);cursor:pointer;flex:0 0 auto;transition:background var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out),transform var(--t-press) var(--ease-out)}
+	header .bar__btn:hover{background:var(--hover);color:var(--ink)}
+	header .bar__btn:active{transform:scale(.97)}
+	/* 忙碌态：图标原地转圈，绝不替换成文字（旧实现会把 svg 抹成 "请求中..."） */
+	header .bar__btn.is-busy{opacity:.7;cursor:progress}
+	header .bar__btn.is-busy svg{animation:btn-spin .9s linear infinite}
+	@keyframes btn-spin{to{transform:rotate(360deg)}}
+	/* 自动刷新是开关：按下＝正蓝底白 symbol */
+	header .bar__btn[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink)}
+	header .bar__btn--danger{color:var(--error)}
+	header .bar__btn--danger:hover{background:var(--error-soft);color:var(--error)}
+		#dot.live{background:var(--accent);box-shadow:0 0 8px var(--accent)}
+	.modal-overlay{position:fixed;inset:0;background:var(--shadow-float);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);z-index:1000;display:none;align-items:center;justify-content:center}
+	.modal-overlay.open{display:flex}
+	.modal-box{min-width:320px;max-width:420px;background:var(--card);border:1px solid var(--hairline);border-radius:var(--r-2);box-shadow:0 16px 48px var(--shadow-toast);padding:20px;text-align:center}
+	.modal-box h2{font-size:var(--fs-1);font-weight:550;color:var(--ink);margin-bottom:8px}
+	.modal-box p{font-size:var(--fs-1);color:var(--ink-2);margin-bottom:16px}
+	.modal-box input{width:100%;padding:8px 12px;background:var(--hover);border:1px solid var(--hairline);border-radius:var(--r-1);color:var(--ink);font-size:var(--fs-1);font-family:inherit;text-align:center;outline:none;transition:border-color .12s}
+	.modal-box input:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+	.modal-box .modal-err{font-size:var(--fs-1);color:var(--error);margin-top:8px;display:none}
+	.modal-box .modal-actions{display:flex;gap:8px;margin-top:16px}
+	.modal-box .modal-actions button{flex:1;padding:7px 12px;border-radius:var(--r-1);cursor:pointer;font-size:var(--fs-1);font-weight:500;font-family:inherit;border:none;transition:opacity .12s}
+	button{padding:5px 12px;background:var(--hover);border:1px solid var(--hairline);border-radius:var(--r-1);color:var(--ramp-3);cursor:pointer;font-size:var(--fs-1);font-family:inherit;font-weight:500;transition:all .12s}
+	button:hover{background:var(--hover-strong);color:var(--ink)}
+	button:disabled{opacity:.3;cursor:default;background:var(--hover)}
+	.btn-apply{background:var(--accent);color:var(--accent-ink)}
+	.btn-apply:hover{opacity:.9;box-shadow:0 2px 8px var(--accent-soft)}
+	.btn-reset{background:var(--hover);color:var(--ink-2)}
+	.btn-reset:hover{background:var(--hover-strong);color:var(--ink)}
+	/* 主区两段式：上半（状态卡 + 图表）固定高度不参与滚动，下半（预览）自己滚。
+	   这样预览再高也压不扁上面，图表永远拿到它的 300px。 */
+	main{flex:1;min-height:0;padding:var(--sp-4);display:flex;flex-direction:column;gap:var(--sp-4);overflow:hidden}
+	#dash{display:flex;gap:var(--sp-4);align-items:stretch;flex:0 0 300px;height:300px}
+	#stat-card{flex:0 0 200px;width:200px;align-self:flex-start;display:flex;flex-direction:column;padding:var(--sp-4);background:var(--panel);border-radius:var(--r-3);overflow:hidden}
+	/* 四项指标均分卡片高度，避免数据全挤在顶部、下面空一大片 */
+	.stat{flex:0 0 auto;display:flex;flex-direction:column;justify-content:center;padding:var(--sp-2) 0}
+	.stat + .stat{border-top:1px solid var(--hairline)}
+	.stat__k{font-size:var(--fs-1);color:var(--ink-2);letter-spacing:.02em;margin-bottom:2px;line-height:1.2}
+	.stat__v{font-size:var(--fs-3);font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;font-family:var(--font-num);line-height:1.15;word-break:break-word}
+	/* src/dst loss 与 Iter/Speed 同字号，靠标签区分而不是靠缩字号 */
+	.stat__v--loss{font-size:var(--fs-3);font-weight:600}
+	.card{background:transparent;border:0;padding:0}
+	.card--chart{flex:1 1 auto;display:flex;flex-direction:column;min-width:0;min-height:0}
+	/* 预览是唯一可滚动区域，吃掉余下全部高度 */
+	.card--preview{flex:1 1 auto;min-height:0;display:flex;flex-direction:column}
+	/* --- 运行时参数卡片（合并自原 /Settings 页） --- */
+	.card--settings{flex:0 0 auto;background:var(--card);border-radius:var(--r-3);overflow:hidden}
+	.card__head{display:flex;align-items:center;gap:var(--sp-2);width:100%;height:44px;padding:0 var(--sp-4);border:0;background:transparent;color:var(--ink-2);cursor:pointer;text-align:left;font-family:inherit;transition:background var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out)}
+	.card__head:hover{background:var(--hover);color:var(--ink)}
+	.card__chev{flex:0 0 auto;color:var(--ink-3);transition:transform var(--t-pop) var(--ease-out)}
+	.card__head[aria-expanded="true"] .card__chev{transform:rotate(90deg);color:var(--accent)}
+	.card__head-title{font-size:var(--fs-1);font-weight:600;color:var(--ink);white-space:nowrap}
+	.card__head-sub{font-size:var(--fs-1);color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+	.card__body{padding:0 var(--sp-4) var(--sp-4);border-top:1px solid var(--hairline)}
+	.set-loading{padding:var(--sp-5) 0;text-align:center;color:var(--ink-2);font-size:var(--fs-1)}
+	/* 两列分区，窄屏单列 */
+	.set-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:var(--sp-4) var(--sp-6);padding-top:var(--sp-4)}
+	.set-group h3{font-size:var(--fs-1);font-weight:600;color:var(--ink);margin-bottom:2px}
+	.set-note{font-size:var(--fs-1);color:var(--ink-3);margin-bottom:var(--sp-2)}
+	.set-group .row{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:34px;border-bottom:1px solid var(--hairline)}
+	.set-group .row:last-child{border-bottom:0}
+	.set-group .row .lbl{font-size:var(--fs-1);color:var(--ink-2);flex:0 1 auto;min-width:0}
+	.set-group .row .val{font-size:var(--fs-1);color:var(--ink);font-variant-numeric:tabular-nums;font-family:var(--font-num);flex:0 0 auto}
+	.set-group .row .ctrl{display:flex;align-items:center;gap:var(--sp-2);flex:0 0 auto}
+	.set-group .row .ctrl input[type=text]{width:84px;height:24px;padding:0 var(--sp-2);border:1px solid var(--hairline);border-radius:var(--r-1);background:var(--inset);color:var(--ink);font-family:var(--font-num);font-size:var(--fs-1);text-align:right;outline:none}
+	.set-group .row .ctrl input[type=text]:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+	.set-group .row .ctrl select{height:24px;padding:0 var(--sp-2);border:1px solid var(--hairline);border-radius:var(--r-1);background:var(--inset);color:var(--ink);font-family:inherit;font-size:var(--fs-1);outline:none}
+	.set-group .row .ctrl select:focus{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+	.set-group .range-ctrl{display:flex;align-items:center;gap:var(--sp-1)}
+	.set-group .range-ctrl input[type=text]{width:64px}
+	.set-group .range-ctrl .sep{color:var(--ink-3);font-size:var(--fs-1)}
+	/* 开关：沿用强调色 */
+	.set-group .toggle{position:relative;display:inline-block;width:34px;height:20px;flex:0 0 auto}
+	.set-group .toggle input{opacity:0;width:0;height:0}
+	.set-group .toggle .slider{position:absolute;inset:0;border-radius:var(--r-pill);background:var(--hover-strong);cursor:pointer;transition:background var(--t-hover) var(--ease-out)}
+	.set-group .toggle .slider::before{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:var(--act);box-shadow:0 1px 2px var(--shadow-knob);transition:transform var(--t-hover) var(--ease-out)}
+	.set-group .toggle input:checked + .slider{background:var(--accent)}
+	.set-group .toggle input:checked + .slider::before{transform:translateX(14px)}
+	.set-actions{display:flex;align-items:center;gap:var(--sp-2);margin-top:var(--sp-4);padding-top:var(--sp-3);border-top:1px solid var(--hairline)}
+	.set-actions .set-refresh{margin-right:auto;font-size:var(--fs-1);color:var(--ink-3);font-variant-numeric:tabular-nums}
+	.set-actions .btn-apply,.set-actions .btn-reset{height:var(--hit-bar);padding:0 var(--sp-3);border:0;border-radius:var(--r-1);font-family:inherit;font-size:var(--fs-1);font-weight:500;cursor:pointer}
+	.card h2{font-size:var(--fs-2);font-weight:600;letter-spacing:0;color:var(--ink);margin-bottom:var(--sp-3);flex:0 0 auto;line-height:1.2}
+	/* 标题行：左边标题，右边高度滑块（与相册的尺寸滑块同一做法） */
+	.card__head-row{display:flex;align-items:center;gap:var(--sp-3);flex:0 0 auto;margin-bottom:var(--sp-3)}
+	.card__head-row h2{margin-bottom:0}
+	#chart-wrap{flex:1 1 auto;min-height:0;position:relative;overflow:hidden}
+	canvas#chart{position:absolute;inset:0;width:100%;height:100%;display:block}
+	#legend{display:flex;flex-wrap:wrap;gap:var(--sp-3);margin-top:var(--sp-2)}
+	.leg{display:flex;align-items:center;gap:var(--sp-1);font-size:var(--fs-2);color:var(--ink-2);cursor:pointer}
+	.leg-dot{width:8px;height:8px;border-radius:50%;flex:0 0 auto}
+	.prev-batch{margin-left:auto;align-self:center;font-size:var(--fs-1);color:var(--ink-2);font-variant-numeric:tabular-nums}
+	.preview-wrap{display:flex;flex-direction:column;align-items:center;min-width:0;width:100%;flex:1 1 auto;min-height:0;overflow-y:auto}
+	.preview-img-wrap{position:relative;display:inline-block;width:100%;line-height:0}
+	#preview-img{width:100%;height:auto;border-radius:var(--r-1);border:1px solid var(--hover);cursor:zoom-in;display:block;box-shadow:0 4px 12px var(--hairline)}
+	/* 标记点叠层：在图片之上、标签文字之下（z-index 低于 #preview-labels），不遮 loss */
+	.preview-lm{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2;display:none}
+	.preview-lm.on{display:block}
+	/* 选中/悬停的框画在这一层：整组一个矩形，组内不会出现分隔线 */
+	#preview-sel{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;z-index:2}
+	.pv-box{position:absolute;box-sizing:border-box;border:2px solid var(--caution);border-radius:var(--r-1);pointer-events:none}
+	.pv-box--any{border-color:transparent;background:var(--caution-soft)}
+	#preview-labels{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none;overflow:hidden;z-index:3}
+	#preview-hit{position:absolute;top:0;left:0;width:100%;height:100%;pointer-events:none}
+	.pv-cell{position:absolute;box-sizing:border-box;border:2px solid transparent;border-radius:var(--r-1);pointer-events:auto;cursor:pointer;transition:background .12s,border-color .12s}
+	/* 已移入回收站：变暗 + 大叉，刷新前不会消失 */
+	.pv-cell.trashed{background:var(--hover-strong);border-color:var(--ink-3);cursor:default;opacity:.55}
+	.pv-cell.trashed.sel{background:var(--hover-strong);border-color:var(--ink-3)}
+	.pv-cell.trashed::after{content:attr(data-badge);position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:700 28px/1 sans-serif;color:var(--error);background:none;right:auto;top:auto}
+		.pv-cell::after{content:attr(data-badge);position:absolute;right:6px;top:5px;font:700 13px/1 sans-serif;color:var(--ink);background:var(--caution);border-radius:var(--r-2);padding:2px 6px;display:none}
+	.pv-cell[data-badge="是"]::after,.pv-cell[data-badge="•"]::after{display:block}
+	.pv-cell[data-badge="•"]::after{background:var(--accent)}
+	#lightbox{display:none;position:fixed;inset:0;background:var(--shadow-float);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);z-index:999;align-items:center;justify-content:center;cursor:zoom-out}
+	#lightbox.open{display:flex}
+	#lightbox img{max-width:92vw;max-height:92vh;border-radius:var(--r-1);object-fit:contain;box-shadow:0 8px 32px var(--shadow-toast)}
+	@media(max-width:600px){header{padding:0 10px;gap:8px}main{padding:10px}.card{padding:10px}#stats{gap:8px}}
+	/* --- sidebar --- */
+	/* 菜单按钮：与工具栏其余图标按钮同一档 28x28、r6，透明底 */
+		/* 站点标题：图标 + 名称，图标用强调色呼应数据曲线；连接状态点跟标题成组 */
+	.bar__title-group{display:inline-flex;align-items:center;gap:var(--sp-2);min-width:0}
+	.bar__title{display:inline-flex;align-items:center;gap:var(--sp-2);white-space:nowrap}
+	.bar__title-icon{color:var(--accent);flex:0 0 auto}
+.sr-only{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
+	</style>
+<!-- monitor:style:start -->
+<style>
+/* Monitor workspace: a complete height chain and a fitted, uncropped preview. */
+html,body,#app,#viewport{height:100%;min-height:0}
+body{font-family:var(--font);font-weight:var(--w-reg)}
+#app,#viewport{display:flex;flex-direction:column;min-width:0}
+main{display:flex;flex-direction:column;padding:var(--sp-3);gap:var(--sp-3);overflow:hidden;min-height:0}
+#dash{display:grid;grid-template-columns:minmax(0,1fr) 256px;grid-template-areas:"chart stats";gap:var(--sp-3);height:auto;flex:none;min-height:0;padding:var(--sp-3);background:var(--card);border-radius:var(--r-4);contain:paint}
+#stat-card{grid-area:stats;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2);width:auto;align-self:stretch;flex:none;padding:0 0 0 var(--sp-3);background:transparent;border-radius:0;border-left:1px solid var(--hairline)}
+.activity-panel{grid-area:chart;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.activity-head{display:flex;align-items:center;gap:var(--sp-2);min-height:32px}
+.chart-tools{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-width:0;flex-wrap:wrap}
+.activity-body{height:var(--chart-height,168px);min-height:168px;min-width:0;position:relative}
+.card--chart{height:100%;min-height:0}
+#chart-wrap{height:100%;min-height:0;flex:none}
+/* Keep canvas geometry stable while changing the visible pane. */
+#legend{margin-top:0;gap:var(--sp-2)}
+.chart-range{display:flex;gap:var(--sp-1);margin-left:auto;padding:2px;background:var(--inset);border-radius:var(--r-1)}
+.chart-range button{height:var(--hit-bar);padding:0 var(--sp-2);border:0;background:transparent;color:var(--ink-2);border-radius:var(--r-1);white-space:nowrap}
+.chart-range button[aria-pressed=true]{color:var(--ink);background:var(--hover-strong)}
+.chart-mode{height:var(--hit-bar);flex:none;padding:0 var(--sp-2);border:0;background:transparent;color:var(--ink-2);border-radius:var(--r-1);white-space:nowrap}
+.chart-mode[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-fill)}
+.stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--sp-1);padding:0;min-width:0}
+.stat+.stat{border:0}
+.stat__k{font-family:var(--font-num);letter-spacing:0;font-size:var(--fs-1);line-height:1.4;margin:0}
+.stat__v{font-family:var(--font-num);font-size:18px;line-height:1.4;white-space:nowrap;word-break:normal;text-align:right}
+.card--preview{flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;contain:paint}
+.preview-wrap{position:absolute;inset:0;width:auto;overflow:hidden;min-height:0;justify-content:center;align-items:center}
+.preview-img-wrap{flex:none;width:auto;max-width:100%;line-height:0;margin:auto;isolation:isolate}
+#preview-img{display:block;width:100%;height:auto;max-width:none;box-shadow:none;border-radius:0;border:0}
+#lightbox img{border-radius:0}
+#preview-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-2);flex:1;min-height:0;width:100%;color:var(--ink-2);line-height:1.6;text-align:center}
+#preview-empty[hidden]{display:none}
+#preview-empty-text{font-size:var(--fs-1);line-height:1.6;flex:none}
+.preview-skeleton{position:relative;flex:none;aspect-ratio:5/4;max-width:100%;width:100%;border-radius:var(--r-3);background:var(--inset);overflow:hidden}
+.preview-skeleton::after{content:"";position:absolute;inset:0;background:var(--preview-shimmer);transform:translateX(-100%);animation:preview-shimmer 1.6s linear infinite}
+#preview-retry{flex:none}
+#preview-empty [hidden]{display:none}
+/* 预览等待提示（2026-10-26）：刷新预览只能等训练走到下一个迭代边界才出图，
+   迭代被保存/备份拖慢时可能十几秒。以前这段时间只有图标转圈，看不出在等什么，
+   于是"等一会儿"会被当成卡死。这条提示说出在等什么、已等多久、预估多慢。 */
+#preview-wait{position:absolute;left:50%;top:var(--sp-2);transform:translateX(-50%);z-index:7;display:none;
+  max-width:calc(100% - var(--sp-6));padding:var(--sp-1) var(--sp-3);
+  border:1px solid var(--hairline);border-radius:var(--r-pill);background:var(--inset);color:var(--ink-2);
+  font-family:var(--font);font-size:var(--fs-dense);line-height:1.5;font-variant-numeric:tabular-nums; /*dense*/
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#preview-wait[data-show="1"]{display:block}
+@keyframes preview-shimmer{to{transform:translateX(100%)}}
+.terminal-card{height:100%;width:100%;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--sp-2)}
+.terminal-card pre{font:var(--w-reg) var(--fs-1)/1.65 var(--font-log);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;color:var(--ink);flex:1 1 auto;min-height:64px;overflow:auto;margin:0}
+.terminal-card p,.terminal-card output{font-size:var(--fs-1);line-height:1.55;color:var(--ink-2);overflow-wrap:anywhere;padding-right:var(--sp-3)}
+#terminal-status{flex:none;margin:0;font-family:var(--font-log)}
+/* 保存/退出进度条（2026-10-26）：退出训练要写 2–3 GB，训练侧只打一行 \r，终端来不及显示，
+   以前用户看到的就是"点了退出就直接断线"。进度来自模型目录里 .tmp 的写入量
+   （WebUI/save_progress.py），不是估算动画。 */
+.save-progress{display:none;flex:none;align-items:center;gap:var(--sp-2);padding:0 var(--sp-1) var(--sp-1)}
+.save-progress[data-show="1"]{display:flex}
+.save-progress__track{position:relative;flex:1 1 auto;height:4px;border-radius:var(--r-pill);background:var(--hover);overflow:hidden}
+.save-progress__fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:var(--r-pill);background:var(--accent);transition:width .4s var(--ease-out)}
+.save-progress__fill[data-indeterminate="1"]{width:100%;opacity:.5;animation:save-breathe 1.3s ease-in-out infinite}
+.save-progress__text{flex:none;color:var(--ink-2);font-size:var(--fs-dense);line-height:1.4;font-variant-numeric:tabular-nums} /*dense*/
+@keyframes save-breathe{0%,100%{opacity:.22}50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.save-progress__fill{transition:none}
+  .save-progress__fill[data-indeterminate="1"]{animation:none}}
+/* 终端空态：提示居中（水平 + 垂直），pre 让位 */
+.terminal-card.is-empty{justify-content:center;align-items:center;text-align:center;padding:var(--sp-3)}
+.terminal-card.is-empty pre{display:none}
+.terminal-card.is-empty #terminal-status{max-width:42ch;padding-right:0;color:var(--ink-2)}
+
+#runtime-label{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);font-size:var(--fs-1)}
+.leg{border:0;padding:0 var(--sp-1);background:transparent;color:var(--ink-2);font-size:var(--fs-1);min-height:24px;transition:opacity var(--t-hover) var(--ease-out)}
+.leg[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.leg-dot{width:16px;height:0;border-radius:0;border-top:2px solid currentColor}
+.leg:nth-child(even) .leg-dot{border-top-style:dashed}
+#lightbox{background:var(--scrim)}
+.modal-overlay{background:var(--scrim)}
+.modal-box,#lightbox img{box-shadow:var(--shadow-float)}
+@media(prefers-reduced-motion:no-preference){.activity-tabs button{transition:background var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out)}.preview-img-wrap.is-changing{animation:ui-crossfade var(--t-pop) var(--ease-out)}}
+@media(prefers-reduced-motion:reduce){header .bar__btn.is-busy svg{animation:none}.pv-cell,.card__chev{transition:none}}
+@media(prefers-reduced-motion:reduce){.preview-skeleton::after{animation:none;transform:none}}
+
+
+/* Chart stays above a preview-first workspace; the terminal has a bounded column. */
+#chart-panel{position:absolute;inset:0;padding:0}
+.workspace-bottom{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--sp-3);min-height:0;min-width:0;flex:1}
+.card--preview{height:100%;display:flex;flex-direction:column;padding:var(--sp-3);background:var(--card);border-radius:var(--r-4);box-sizing:border-box}
+.preview-content{position:relative;flex:1;min-height:0;min-width:0}
+.preview-toolbar{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);padding:var(--sp-1);border-radius:var(--r-2);background:var(--inset);box-sizing:border-box}
+.preview-content[data-tools=bottom] .preview-toolbar{left:50%;right:auto;top:auto;bottom:0;transform:translateX(-50%);flex-direction:row;flex-wrap:wrap;justify-content:center;width:max-content;max-width:100%}
+.preview-toolbar .bar__btn{width:32px;height:32px;flex:none;padding:0;border:0;background:transparent;color:var(--ink-2);display:flex;align-items:center;justify-content:center;border-radius:var(--r-1);cursor:pointer}
+.preview-toolbar .bar__btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.preview-toolbar #btn-refresh,.preview-toolbar #btn-undo:not(:disabled){color:var(--accent)}
+.preview-toolbar #btn-trash:hover:not(:disabled),.preview-toolbar #btn-trash-refresh:hover:not(:disabled){color:var(--error)}
+.preview-toolbar .bar__btn[aria-pressed=true]{background:var(--accent-fill);color:var(--accent-ink)}
+.preview-toolbar .bar__btn.is-busy svg{animation:btn-spin 1s linear infinite}
+.pv-box{border-radius:0}
+/* 滑轨贴到卡片右边沿：卡片右侧不留内边距，留白交给 pre 自己的 padding，
+   这样 pre 的border-box 右边缘 = 卡片右边缘，滚动条自然靠边（不用负 margin）。 */
+.terminal-card{padding:var(--sp-3) 0 var(--sp-3) var(--sp-3);background:var(--card);border-radius:var(--r-4);overflow:hidden;box-sizing:border-box}
+.terminal-card pre{font:400 12px/1.65 var(--font-log);min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;
+  padding-right:var(--sp-3);
+  /* ui-kit 里 *{scrollbar-width:thin} 会让 Chromium 改用系统滚动条，
+     连带把 ::-webkit-scrollbar-button 一起废掉（小三角就回来了）。
+     这里显式退回 auto，本元素才重新走上面那套 6px 细滑轨 + 无按钮。 */
+  scrollbar-width:auto;scrollbar-color:auto}
+#terminal-status{font-size:var(--fs-dense);font-family:var(--font-log)}
+.compact-tabs{display:none}
+@media(max-width:759px){
+ main{padding:var(--sp-3);gap:var(--sp-3)}
+ #dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"stats" "chart";gap:var(--sp-2)}
+ #stat-card{padding:0;border-left:0}
+ .stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--sp-1)}
+ .activity-head{flex-direction:row;flex-wrap:wrap}
+ .activity-head{align-items:flex-start;flex-direction:column;gap:var(--sp-1)}
+ .chart-tools{margin-left:0;justify-content:flex-start;gap:var(--sp-1)}
+ .chart-range{margin-left:0}.chart-range button{padding:0 var(--sp-1)}
+ .workspace-bottom{grid-template-columns:minmax(0,1fr);grid-template-rows:32px minmax(0,1fr);gap:var(--sp-2)}
+ .compact-tabs{display:flex;gap:var(--sp-1)}
+ .compact-tabs button{padding:0 var(--sp-2);border:0;color:var(--ink-2);background:transparent}
+ .compact-tabs button[aria-selected=true]{background:var(--hover-strong);color:var(--ink)}
+ .workspace-bottom[data-pane=preview] #terminal-card,.workspace-bottom[data-pane=terminal] .card--preview{display:none}
+ .stat__v{font-size:var(--fs-1)}header{padding:0 var(--sp-2)}
+}
+@media(prefers-reduced-motion:reduce){.preview-toolbar .bar__btn.is-busy svg{animation:none}}
+
+#stat-card{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:var(--sp-2) var(--sp-4)}
+#loss-rate-stat{display:contents}
+.stat--iter{grid-area:1/1}.stat--speed{grid-area:1/2}.stat--lr{grid-area:2/1/3/2}.stat--stage{grid-area:2/2/3/3}
+.stat--src{grid-area:3/1}.stat--rate-src{grid-area:3/2}.stat--dst{grid-area:4/1}.stat--rate-dst{grid-area:4/2}
+.chart-tools{width:100%;margin-left:0;justify-content:space-between}
+.preview-wrap{padding:0}
+.preview-view-control{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--r-1);color:var(--ink-2)}
+.preview-view-control:hover{background:var(--hover);color:var(--ink)}
+.preview-view-control:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.preview-view-control select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* ↑↓ 换类型、←→ 换批次，导航组不使用分隔线。 */
+.preview-nav{position:relative;display:flex;flex-direction:column;gap:2px;flex:none}
+.preview-content[data-tools=bottom] .preview-nav{flex-direction:row}
+.preview-nav .pv-icon-ud{transform:rotate(90deg)}
+.preview-view-control:has(select:disabled){opacity:.4;cursor:default}
+.preview-toolbar{background:var(--inset);box-shadow:none}
+@media(max-width:759px){#stat-card{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);gap:var(--sp-2)}.stat--iter{grid-area:1/1}.stat--speed{grid-area:1/2}.stat--lr{grid-area:1/3}.stat--stage{grid-area:2/3}.stat--src{grid-area:2/1}.stat--rate-src{grid-area:2/2}.stat--dst{grid-area:3/1}.stat--rate-dst{grid-area:3/2}}
+
+@media(min-width:760px){#stat-card{contain:size}}
+
+.preview-img-wrap{position:relative;z-index:4}
+#preview-empty{position:relative;z-index:5}
+
+#terminal-status:empty{display:none}
+
+/* Give enabled toolbar symbols the accent color at rest, not only on hover. */
+/* All four training actions keep their slot from the first HTML paint.
+   Disabled controls have no hover/press feedback or double opacity fade. */
+header .bar__btn{color:var(--accent);background:transparent}
+header .bar__btn--danger{color:var(--error)}
+header .bar__btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+header .bar__btn:disabled,header .bar__btn:disabled:hover,header .bar__btn:disabled:active{
+  color:var(--ink-3);background:transparent;opacity:1;cursor:default;transform:none;box-shadow:none
+}
+header .bar__btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.preview-toolbar .bar__btn,.preview-toolbar .preview-view-control{color:var(--accent)}
+.preview-toolbar .bar__btn:hover:not(:disabled),.preview-toolbar .preview-view-control:hover:not(:has(select:disabled)){color:var(--ink)}
+.preview-toolbar .bar__btn:disabled{color:var(--ink-3);opacity:.45}
+.stat__k{font-size:var(--fs-dense)}
+@media(max-width:759px){.activity-body{min-height:160px}}
+
+/* Loss chart: quiet chrome, tabular readings, and a separate hover canvas. */
+.chart-context{color:var(--ink-3);font:var(--fs-dense)/1.4 var(--font-num);margin-right:auto;white-space:nowrap}
+.chart-icon{display:flex;align-items:center;justify-content:center;width:var(--hit-bar);height:var(--hit-bar);padding:0;flex:none;background:transparent;border:0;color:var(--accent);border-radius:var(--r-1)}
+.chart-icon:hover{background:var(--hover);color:var(--ink)}
+.chart-icon[aria-expanded=true]{background:var(--hover-strong);color:var(--ink)}
+.chart-icon:focus-visible,.chart-setting-toggle:focus-visible,.chart-range button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+canvas#chart{cursor:crosshair;touch-action:pan-y;outline:none}
+canvas#chart:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-1)}
+#chart-overlay{position:absolute;inset:0;display:block;pointer-events:none}
+.chart-tooltip{position:absolute;z-index:4;pointer-events:none;padding:var(--sp-3);border-radius:var(--r-2);background:var(--panel);border:1px solid var(--hairline-strong);box-shadow:0 8px 24px var(--shadow-toast);color:var(--ink);max-width:calc(100% - 12px);font:var(--fs-1)/1.5 var(--font-num)}
+.chart-tip-title{font-weight:600}
+.chart-tip-time{color:var(--ink-2);font:var(--fs-dense)/1.5 var(--font);margin-top:var(--sp-1)}
+.chart-tooltip table{border-collapse:collapse;margin-top:var(--sp-2);font-variant-numeric:tabular-nums}
+.chart-tooltip th{color:var(--ink-2);font-weight:400;text-align:left}
+.chart-tooltip td,.chart-tooltip th{padding:0 var(--sp-2) 0 0;white-space:nowrap}
+.chart-tooltip td{text-align:right;color:var(--ink)}
+.chart-tooltip .is-nearest td{font-weight:600}
+.chart-tooltip th:last-child,.chart-tooltip td:last-child{padding-right:0}
+.chart-settings{position:fixed;z-index:1300;width:280px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:var(--sp-3);border:1px solid var(--hairline-strong);border-radius:var(--r-3);background:var(--panel);color:var(--ink);box-shadow:0 12px 36px var(--shadow-toast);animation:chart-pop .14s var(--ease-out)}
+.chart-setting{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:36px;font-size:var(--fs-1);color:var(--ink)}
+.chart-setting select{min-width:120px;max-width:160px;height:28px;padding:0 var(--sp-2);border:1px solid var(--hairline);border-radius:var(--r-1);font:var(--fs-1)/1.4 var(--font);background:var(--inset);color:var(--ink)}
+.chart-setting input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.chart-setting-note{color:var(--ink-2);font:var(--fs-dense)/1.6 var(--font);margin:var(--sp-1) 0 var(--sp-2)}
+.chart-setting-toggle{width:100%;min-height:32px;border:0;background:transparent;text-align:left;color:var(--ink);padding:var(--sp-1) var(--sp-2);margin-top:var(--sp-1);font-size:var(--fs-1)}
+.chart-setting-toggle[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.chart-clipped{position:absolute;top:var(--sp-1);left:68px;font-size:var(--fs-dense);color:var(--accent);background:var(--panel);border:1px solid var(--hairline);border-radius:var(--r-pill);padding:var(--sp-1) var(--sp-2);z-index:5}
+.chart-backdrop{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;background:var(--shadow-float);backdrop-filter:blur(4px);z-index:1000}
+body.chart-expanded #dash{position:fixed;inset:64px var(--sp-4) var(--sp-4);height:auto;display:flex;z-index:1100;box-shadow:0 16px 48px var(--shadow-toast)}
+body.chart-expanded #stat-card{display:none}
+body.chart-expanded .activity-panel{width:100%;height:100%}
+body.chart-expanded .activity-body{flex:1;height:auto;min-height:0}
+body.chart-expanded .activity-head{flex:none}
+.leg-dot{height:0;width:18px;border-top:2px solid currentColor;border-radius:0}
+.leg-dot--dashed{border-top-style:dashed}
+.chart-settings[hidden],.chart-tooltip[hidden],.chart-backdrop[hidden],.chart-clipped[hidden],#chart-latest[hidden],#chart-restore[hidden]{display:none}
+@keyframes chart-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.chart-settings{animation:none}}
+@media(max-width:759px){.chart-context{display:none}.chart-tools{gap:var(--sp-1)}.chart-range{margin-left:auto}}
+
+</style>
+<!-- monitor:style:end -->
+</head>
+<body>
+<div id="app">
+<div id="viewport">
+<header>
+  
+  <div class="bar__title-group">
+    <h1 class="bar__title sr-only">看板</h1>
+  </div>
+  <span id="runtime-label" role="status">正在检查连接…</span><div class="bar__spacer"></div>
+  <div class="bar__actions">
+    <button class="bar__btn" id="btn-start-training" onclick="quickStartTraining()" title="继续上次训练" aria-label="快速启动训练" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:play" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>
+    </button>
+    <button class="bar__btn" id="btn-save" onclick="requestSave()" title="备份" aria-label="备份" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:save" aria-hidden="true"><path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z" /> <path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7" /> <path d="M7 3v4a1 1 0 0 0 1 1h7" /></svg>
+    </button>
+    <button class="bar__btn" id="btn-export-dfm" onclick="exportDfm()" title="导出 DFM（合成用）" aria-label="导出 DFM" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:layers" aria-hidden="true"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83z"/><path d="M2 12a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 12"/><path d="M2 17a1 1 0 0 0 .58.91l8.6 3.91a2 2 0 0 0 1.65 0l8.58-3.9A1 1 0 0 0 22 17"/></svg>
+    </button>
+    <button class="bar__btn bar__btn--danger" id="btn-force-stop" onclick="forceStopTraining()" title="强制中止训练 · 不保存进度" aria-label="强制中止训练" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:square" aria-hidden="true"><rect width="18" height="18" x="3" y="3" rx="2" /></svg>
+    </button>
+    <button class="bar__btn bar__btn--danger" id="btn-quit" onclick="requestQuit()" title="保存并退出" aria-label="保存并退出" disabled>
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:power" aria-hidden="true"><path d="M12 2v10" /> <path d="M18.4 6.6a9 9 0 1 1-12.77.04" /></svg>
+    </button>
+  </div>
+</header>
+<main>
+  <section id="dash" aria-label="训练概况">
+    <div id="stat-card">
+      <div class="stat stat--iter">
+        <div class="stat__k">ITER</div>
+        <div class="stat__v" id="s-iter">—</div>
+      </div>
+      <div class="stat stat--speed">
+        <div class="stat__k">SPEED</div>
+        <div class="stat__v" id="s-speed">—</div>
+      </div>
+      <div class="stat stat--lr">
+        <div class="stat__k">LR</div>
+        <div class="stat__v" id="s-lr" title="ACTUAL LR FROM LATEST TRAINING OUTPUT">—</div>
+      </div>
+      <div class="stat stat--stage" id="stat-stage" title="本阶段练了多少 iter；参数一变就是新阶段，中途停过重启过仍算同一阶段">
+        <div class="stat__k" id="s-stage-k">STAGE</div>
+        <div class="stat__v" id="s-stage">—</div>
+      </div>
+      <div class="stat stat--src">
+        <div class="stat__k">SRC MEAN</div>
+        <div class="stat__v" id="s-loss-src">—</div>
+      </div>
+      <div class="stat stat--dst">
+        <div class="stat__k">DST MEAN</div>
+        <div class="stat__v" id="s-loss-dst">—</div>
+      </div>
+      <div id="loss-rate-stat" title="SAVED MEAN CHANGE / H; AT LEAST 3 SAVES SPANNING 30 MIN">
+        <div class="stat stat--rate-src"><div class="stat__k">SRC Δ / H</div><div class="stat__v" id="s-rate-src">—</div></div>
+        <div class="stat stat--rate-dst"><div class="stat__k">DST Δ / H</div><div class="stat__v" id="s-rate-dst">—</div></div>
+      </div>
+    </div>
+    <div class="activity-panel">
+      <div class="activity-head">
+        <div id="chart-tools" class="chart-tools">
+          <div id="legend"></div>
+          <span id="chart-history-note" class="chart-context">ITER</span>
+          <div class="chart-range" role="group" aria-label="损失趋势显示范围" title="显示本页已加载的记录点；新数据到达时跟随最新记录">
+            <button type="button" data-chart-range="1000" aria-pressed="false">1K</button>
+            <button type="button" data-chart-range="10000" aria-pressed="false">10K</button>
+            <button type="button" data-chart-range="all" aria-pressed="true">已载入</button>
+          </div>
+          <button type="button" class="chart-mode" id="chart-latest" hidden>返回最新</button>
+          <button type="button" class="chart-mode" id="chart-restore" hidden>还原图表</button>
+          <button type="button" class="chart-icon" id="chart-options" title="图表设置" aria-label="图表设置" aria-haspopup="dialog" aria-expanded="false" aria-controls="chart-settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:sliders-horizontal" aria-hidden="true"><path d="M10 5H3M12 19H3M14 3v4M16 17v4M21 12h-9M21 19h-5M21 5h-7M8 10v4M8 12H3"/></svg></button>
+        </div>
+      </div>
+      <div class="activity-body">
+        <div id="chart-panel" class="card card--chart">
+          <div id="chart-wrap"><canvas id="chart" role="img" tabindex="0" aria-label="损失趋势，暂无数据"></canvas><canvas id="chart-overlay" aria-hidden="true"></canvas><div id="chart-tooltip" class="chart-tooltip" hidden></div><button type="button" id="chart-clipped" class="chart-clipped" hidden>有值超出范围 · 自动适应</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+  <div class="workspace-bottom" data-pane="preview">
+    <div class="compact-tabs" role="tablist" aria-label="底部面板"><button type="button" role="tab" aria-selected="true" data-bottom-pane="preview">预览</button><button type="button" role="tab" aria-selected="false" data-bottom-pane="terminal">训练终端</button></div>
+  <div class="card card--preview">
+    <div class="preview-content"><div class="preview-wrap" aria-busy="true">
+      <div id="preview-empty"><div id="preview-skeleton" class="preview-skeleton" aria-hidden="true"></div><span id="preview-empty-text" role="status">正在检查预览来源…</span><button id="preview-retry" type="button" hidden>重新加载预览</button></div><div class="preview-img-wrap">
+        <img id="preview-img" src="" alt="&#28857;&#20987;&#21047;&#26032;&#39044;&#35272;&#33719;&#21462;&#22270;&#20687;" style="display:none">
+        <canvas id="preview-lm" class="preview-lm"></canvas>
+        <div id="preview-sel"></div>
+        <div id="preview-labels"></div>
+        <div id="preview-hit"></div>
+      </div>
+      <div id="preview-wait" role="status" data-show="0"></div>
+    </div><div class="preview-toolbar" role="toolbar" aria-label="预览工具">
+      <!-- 两个切换键成组：↑↓ 换预览类型（批内），←→ 换批次。图标与键盘方向一一对应。 -->
+      <div class="preview-nav">
+        <label class="preview-view-control" title="预览类型 · ↑↓ 切换"><svg class="pv-icon-ud" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:arrow-up-down" aria-hidden="true"><path d="m21 16-4 4-4-4" /> <path d="M17 20V4" /> <path d="m3 8 4-4 4 4" /> <path d="M7 4v16" /></svg><select id="preview-view" aria-label="预览类型" onchange="switchView(_curBatch,Number(this.value))"></select></label>
+        <label class="preview-view-control" title="预览批次 · ←→ 切换"><svg class="pv-icon-lr" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:arrow-left-right" aria-hidden="true"><path d="M8 3 4 7l4 4" /> <path d="M4 7h16" /> <path d="m16 21 4-4-4-4" /> <path d="M20 17H4" /></svg><select id="preview-batch" aria-label="预览批次" onchange="switchPreviewBatch(Number(this.value)-_curBatch)"><option>—</option></select></label>
+      </div>
+    <button class="bar__btn" id="btn-trash" onclick="trashSelection(false)" title="移入回收站" aria-label="移入回收站">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:trash-2" aria-hidden="true"><path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /></svg>
+    </button>
+    <button class="bar__btn" id="btn-trash-refresh" onclick="trashSelection(true)" title="移入回收站并刷新预览" aria-label="移入回收站并刷新预览">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:trash-refresh" aria-hidden="true"><g transform="translate(0 0) scale(.82)"> <path d="M10 11v6" /> <path d="M14 11v6" /> <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6" /> <path d="M3 6h18" /> <path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2" /> </g><circle cx="17" cy="17" r="6.5" fill="var(--inset)" stroke="none"/><g transform="translate(11 11) scale(.5)"> <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /> </g></svg>
+    </button>
+    <button class="bar__btn" id="btn-undo" onclick="undoPreviewTrash()" title="撤销删除" aria-label="撤销删除" disabled><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:undo-2" aria-hidden="true"><path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" /></svg></button>
+    <button class="bar__btn" id="btn-landmarks" onclick="toggleLandmarks()" title="显示人脸标记点" aria-label="显示人脸标记点" aria-pressed="false">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:grip" aria-hidden="true"><circle cx="12" cy="5" r="1" /> <circle cx="19" cy="5" r="1" /> <circle cx="5" cy="5" r="1" /> <circle cx="12" cy="12" r="1" /> <circle cx="19" cy="12" r="1" /> <circle cx="5" cy="12" r="1" /> <circle cx="12" cy="19" r="1" /> <circle cx="19" cy="19" r="1" /> <circle cx="5" cy="19" r="1" /></svg>
+    </button>
+    <button class="bar__btn" id="btn-auto-refresh" onclick="toggleAutoRefresh()" title="自动刷新" aria-label="自动刷新" aria-pressed="false">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:clock" aria-hidden="true"><circle cx="12" cy="12" r="10" /> <path d="M12 6v6l4 2" /></svg>
+    </button>
+    <!-- 刷新是这一列的主操作，压在最下面，手指/鼠标最后落点最省力 -->
+    <button class="bar__btn" id="btn-refresh" onclick="requestPreview()" title="刷新预览" aria-label="刷新预览">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" data-icon="lucide:refresh-cw" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8" /> <path d="M21 3v5h-5" /> <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16" /> <path d="M8 16H3v5" /></svg>
+    </button>
+    </div></div>
+  </div>
+  <section id="terminal-card" class="terminal-card" aria-label="训练终端"><pre id="training-output" tabindex="0" aria-label="训练输出">正在连接训练输出…</pre><div id="save-progress" class="save-progress" data-show="0" role="status" aria-live="polite"><div class="save-progress__track"><div id="save-progress-fill" class="save-progress__fill"></div></div><span id="save-progress-text" class="save-progress__text"></span></div><p id="terminal-status" role="status"></p></section>
+  </div>
+
+</main>
+</div>
+</div>
+<div id="lightbox"><img id="lb-img"></div>
+<!-- 共享侧边栏只有一份实现：assets/app-shell.js（本页不再内联副本） -->
+<script src="/app-shell.js"></script>
+<button id="chart-backdrop" class="chart-backdrop" type="button" aria-label="还原图表" hidden></button>
+<div id="chart-settings" class="chart-settings" role="dialog" aria-label="图表设置" hidden>
+  <label class="chart-setting"><span>平滑</span><select id="chart-smoothing"><option value="0">原始</option><option value="5">轻 · EMA 5</option><option value="15" selected>中 · EMA 15</option><option value="45">强 · EMA 45</option></select></label>
+  <label class="chart-setting"><span>原始波动范围</span><input id="chart-band" type="checkbox" checked></label>
+  <label class="chart-setting"><span>横轴</span><select id="chart-axis"><option value="step">ITER</option><option value="time" disabled>时间</option></select></label>
+  <p id="chart-axis-note" class="chart-setting-note">时间轴仅显示真实时间戳记录</p>
+  <label class="chart-setting"><span>指标</span><select id="chart-metric"><option value="loss">SRC / DST</option></select></label>
+  <button type="button" id="chart-y-lock" class="chart-setting-toggle" aria-pressed="false">锁定 Y 轴范围</button>
+  <button type="button" id="chart-expand" class="chart-setting-toggle" aria-pressed="false">放大图表</button>
+  <p class="chart-setting-note">拖动框选 · Shift 拖动平移 · 双击复位<br>淡色区域为原始最小／最大值，不是置信区间</p>
+</div>
+<!-- monitor:view:start -->
+<script>
+(function(root){
+  'use strict';
+  // Prediction is compared against DST, so it shares the DST selection unit.
+  function previewColumnGroups(spec){
+    var current=null,hasDst=spec.some(function(k){return k==='dst'||k==='dst_loss';});
+    return spec.map(function(kind){
+      if(kind==='src'||kind==='src_loss'){current='src';return current;}
+      if(kind==='dst'||kind==='dst_loss'){current='dst';return current;}
+      if(kind==='cast'||kind==='grade')return current||'src';
+      if(kind==='pred'||kind==='merge')return hasDst?'dst':current||'out';
+      return 'out';
+    });
+  }
+  if(typeof module!=='undefined'&&module.exports)module.exports=previewColumnGroups;
+  else root.previewColumnGroups=previewColumnGroups;
+})(typeof window==='undefined'?this:window);
+
+(function(root){
+  'use strict';
+  function buildSmoothedSeries(history,column,start,end,pixels){
+    var output=[],values=[],alpha=2/16,mean=null;
+    // Warm up before a zoomed window so its first point does not reset the EMA.
+    for(var i=Math.max(0,start-120);i<=end;i++){
+      var raw=Number(history[i][column]);
+      if(!Number.isFinite(raw))continue;
+      mean=mean===null?raw:mean+alpha*(raw-mean);
+      if(i>=start)values.push({index:i,raw:raw,value:mean});
+    }
+    var bucket=Math.max(1,Math.ceil(values.length/pixels));
+    for(var a=0;a<values.length;a+=bucket){
+      var chunk=values.slice(a,a+bucket),sum=0,min=Infinity,max=-Infinity;
+      chunk.forEach(function(point){sum+=point.value;min=Math.min(min,point.raw);max=Math.max(max,point.raw);});
+      output.push({index:(chunk[0].index+chunk[chunk.length-1].index)/2,
+                   value:sum/chunk.length,min:min,max:max});
+    }
+    return output;
+  }
+  function buildLossSeries(history,column,start,end,pixels,smooth){
+    if(smooth)return buildSmoothedSeries(history,column,start,end,pixels);
+    var output=[],bucket=Math.max(1,Math.ceil((end-start+1)/pixels));
+    for(var a=start;a<=end;a+=bucket){
+      var last=Math.min(end,a+bucket-1),min=a,max=a;
+      for(var i=a+1;i<=last;i++){
+        if(history[i][column]<history[min][column])min=i;
+        if(history[i][column]>history[max][column])max=i;
+      }
+      Array.from(new Set([a,min,max,last])).sort((x,y)=>x-y).forEach(function(index){
+        var value=Number(history[index][column]);
+        if(Number.isFinite(value))output.push({index:index,value:value});
+      });
+    }
+    return output;
+  }
+  function lossDomain(history,hidden){
+    var min=Infinity,max=-Infinity;
+    history.forEach(row=>row.forEach((value,column)=>{
+      if(hidden.has(column)||!Number.isFinite(value))return;
+      min=Math.min(min,value);max=Math.max(max,value);
+    }));
+    if(!Number.isFinite(min))return {min:0,max:1};
+    var padding=Math.max((max-min)*.08,Math.abs(max)*.005,.0001);
+    return {min:min>=0?Math.max(0,min-padding):min-padding,max:max+padding};
+  }
+  if(typeof module!=='undefined'&&module.exports){module.exports=buildLossSeries;module.exports.domain=lossDomain;}
+  else{root.buildLossSeries=buildLossSeries;root.lossDomain=lossDomain;}
+})(typeof window==='undefined'?this:window);
+
+(function(root){
+  'use strict';
+  const finite = value => typeof value === 'number' && Number.isFinite(value);
+  function normalize(record){
+    if(!record || !finite(record.step) || record.step < 0 || !Array.isArray(record.loss))return null;
+    const loss=record.loss.map(value=>finite(value)?value:null);
+    return loss.some(finite)?{step:record.step,loss,ts:finite(record.ts)&&record.ts>0?record.ts:null}:null;
+  }
+  class Store {
+    constructor(){this.records=[];this.legacy=[];this.events=[];this.modelKey='';this.source='';this.limit=10000;}
+    replace(payload){
+      if(!payload || !Array.isArray(payload.records))return false;
+      const key=payload.model_key||'';
+      if(this.modelKey && key && this.modelKey!==key){this.records=[];this.legacy=[];}
+      if(key)this.modelKey=key;
+      const merged=new Map();
+      payload.records.forEach(raw=>{const row=normalize(raw);if(row)merged.set(row.step,row);});
+      this.records.forEach(row=>{if(row.ts!==null||!merged.has(row.step))merged.set(row.step,row);});
+      this.records=Array.from(merged.values()).sort((a,b)=>a.step-b.step).slice(-this.limit);
+      this.source=payload.source||'';this.events=(payload.events||[]).filter(row=>finite(row.step));
+      return true;
+    }
+    append(data){
+      const row=normalize({step:data.iter,loss:data.loss,ts:data.ts});
+      if(!row)return false;
+      const at=this.records.findIndex(item=>item.step>=row.step);
+      if(at<0)this.records.push(row);
+      else if(this.records[at].step===row.step)this.records[at]={...row,ts:row.ts||this.records[at].ts};
+      else this.records.splice(at,0,row);
+      if(this.records.length>this.limit)this.records.splice(0,this.records.length-this.limit);
+      return true;
+    }
+    rows(axis){
+      const rows=this.records.length?this.records:this.legacy;
+      return axis==='time'?rows.filter(row=>finite(row.ts)).slice().sort((a,b)=>a.ts-b.ts||a.step-b.step):rows;
+    }
+    legacyHistory(rows){
+      if(Array.isArray(rows))this.legacy=rows.slice(-this.limit).map((loss,i)=>normalize({step:i+1,loss})).filter(Boolean);
+    }
+  }
+  function niceScale(min,max,count=4){
+    if(!finite(min)||!finite(max)||max<=min){min=0;max=1;}
+    const rough=(max-min)/Math.max(2,count),power=Math.pow(10,Math.floor(Math.log10(rough)));
+    const fraction=rough/power;
+    const multiple=[1,2,2.5,5,10].reduce((best,n)=>Math.abs(n-fraction)<Math.abs(best-fraction)?n:best,1);
+    const step=multiple*power;
+    const lo=Math.ceil((min-step*1e-8)/step)*step,hi=Math.floor((max+step*1e-8)/step)*step;
+    const ticks=[];
+    for(let n=0;n<100&&lo+n*step<=hi+step*1e-6;n++)ticks.push(Number((lo+n*step).toPrecision(12)));
+    // Nice labels inside the padded data domain; rounding the domain outward
+    // can waste half the vertical space and flatten subtle loss changes.
+    return {min,max,step,ticks};
+  }
+  function tickLabel(value,step){
+    if((Math.abs(value)>=1e6||Math.abs(step)<1e-5)&&value!==0)return value.toExponential(2);
+    const digits=Math.min(8,Math.max(0,-Math.floor(Math.log10(step))+(Math.abs(step/Math.pow(10,Math.floor(Math.log10(step)))-2.5)<1e-6?1:0)));
+    return value.toFixed(digits);
+  }
+  function gapBetween(a,b){
+    return a && b && ((a.ts!==null&&b.ts!==null)?b.ts-a.ts>120:b.step-a.step>32);
+  }
+  function ema(rows,column,span){
+    const alpha=2/(Math.max(1,span)+1),out=[];let mean=null;
+    rows.forEach((row,i)=>{
+      if(gapBetween(rows[i-1],row))mean=null;
+      const value=row.loss[column];
+      if(!finite(value)){mean=null;out.push(null);return;}
+      mean=mean===null?value:mean+alpha*(value-mean);out.push(span?mean:value);
+    });
+    return out;
+  }
+  function nearest(rows,x,valueOf){
+    if(!rows.length)return -1;
+    let lo=0,hi=rows.length-1;
+    while(lo<hi){const mid=(lo+hi)>>1;if(valueOf(rows[mid])<x)lo=mid+1;else hi=mid;}
+    return lo>0&&Math.abs(valueOf(rows[lo-1])-x)<Math.abs(valueOf(rows[lo])-x)?lo-1:lo;
+  }
+  function aggregate(rows,values,column,xOf,min,max,pixels,smooth){
+    const segments=[];let segment=[],bucket=[],bucketKey=null;
+    function flush(){
+      if(!bucket.length)return;
+      if(smooth){
+        segment.push({x:(bucket[0].x+bucket.at(-1).x)/2,
+          value:bucket.reduce((sum,p)=>sum+p.value,0)/bucket.length,
+          min:Math.min(...bucket.map(p=>p.raw)),max:Math.max(...bucket.map(p=>p.raw))});
+      }else{
+        const low=bucket.reduce((a,b)=>b.raw<a.raw?b:a),high=bucket.reduce((a,b)=>b.raw>a.raw?b:a);
+        Array.from(new Set([bucket[0],low,high,bucket.at(-1)])).sort((a,b)=>a.x-b.x).forEach(p=>segment.push({x:p.x,value:p.raw}));
+      }
+      bucket=[];
+    }
+    function split(){flush();if(segment.length)segments.push(segment);segment=[];bucketKey=null;}
+    rows.forEach((row,i)=>{
+      if(gapBetween(rows[i-1],row))split();
+      const raw=row.loss[column],value=values[i];
+      if(!finite(raw)||!finite(value)){split();return;}
+      const x=xOf(row),key=Math.floor((x-min)/Math.max(1e-12,max-min)*pixels);
+      if(key!==bucketKey){flush();bucketKey=key;}
+      bucket.push({x,raw,value});
+    });
+    split();return segments;
+  }
+  const api={Store,niceScale,tickLabel,ema,nearest,gapBetween,aggregate};
+  if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.LossChartData=api;
+})(typeof window==='undefined'?this:window);
+
+/* View-only monitor enhancements and read-only training output. */
+var monitorRuntime = {mode:'unknown', capabilities:{preview:false,save:false,quit:false,edit:false,trash:false}};
+var quitPending=false, terminalTimer=null, trainingState='unknown', trainingEvents=null, trainingStatusBusy=false, trainingStreamConnected=false, trainingRetryTimer=null;
+var trainingTarget=null, trainingStopBusy=false;
+var _runtimeProbeAt=0;
+// 连接状态圆点已从工具栏移除；保留一个空安全函数，旧页面/旧调用不会报错。
+function setDotLive(live){
+  var dot=document.getElementById('dot');
+  if(!dot||!dot.classList)return;
+  dot.classList.toggle('live',!!live);
+}   // 启动中探测 /api/runtime 的节流时间戳
+async function refreshTrainingStatus(reconnect) {
+  if(trainingStatusBusy)return;trainingStatusBusy=true;
+  try {
+    var r=await fetch('/api/training/resume');
+    if(!r.ok)return;
+    var data=await r.json();if(data.demo||typeof data.running!=='boolean')return;
+    trainingTarget=data.process_present&&Number.isInteger(data.pid)&&Number.isFinite(data.process_started_at)?{pid:data.pid,started_at:data.process_started_at,model:data.model||''}:null;
+    var stopButton=document.getElementById('btn-force-stop');
+    stopButton.disabled=trainingStopBusy||!trainingTarget;
+    stopButton.title=trainingTarget?'强制中止训练 · 不保存进度 · '+trainingTarget.model:'没有可中止的训练进程';
+    var before=trainingState;
+    // 进程已在跑、但 6789 还没开始服务（正在加载模型与样本）→ 单独的“启动中”，
+    // 否则这段时间会被当成“未启动”，看起来像压根没起来。
+    // 计算训练进程已跑多久：加载阶段正常是 3–5 分钟，
+    // 超过 8 分钟还连不上 6789，那不是“启动中”，而是看板端口没了。
+    var _ageMin=(Number.isFinite(data.process_started_at)&&data.process_started_at>0)
+      ?(Date.now()/1000-data.process_started_at)/60:0;
+    var starting=data.state==='starting'||(!!data.running&&monitorRuntime.mode!=='proxy'&&_ageMin<8);
+    var unreachable=!!data.running&&!starting&&monitorRuntime.mode!=='proxy';
+    if(quitPending){
+      // 已经点了退出：进程还在就是“退出中”，不能被 running 覆盖回去
+      trainingState=data.running?(data.state==='starting'?'starting':'stopping'):'exited';
+    }else{
+      trainingState=starting?'starting'
+        :(unreachable?'unreachable':(data.state||(data.running?'running':'stopped')));
+    }
+    if(window.AppShell&&data.model)AppShell.setTitle(data.model);
+    var button=document.getElementById('btn-start-training');
+    button.disabled=trainingStopBusy||data.running||data.process_present||!data.available;
+    button.title=(data.running?'训练中 · ':data.process_present?'旧训练进程尚未退出 · ':'继续上次训练 · ')+(data.model||data.reason||'无可用模型');
+    if(data.running)ensureTerminalTimer();
+    if(!data.running){
+      monitorRuntime.capabilities={preview:false,save:false,quit:false,edit:false,trash:false};
+      if(trainingEvents){trainingEvents.close();trainingEvents=null;}
+      trainingStreamConnected=false;clearTimeout(trainingRetryTimer);trainingRetryTimer=null;
+      clearTimeout(_bootPreviewTimer);_bootPreviewTimer=null;
+      // 退出训练是"保存完再退出"，退出后别再说"未启动"，否则像没保存上
+      var _exited=(trainingState==='exited');
+      setDotLive(false);
+      setConnectionStatus(_exited?'已退出':'未启动');
+      setPreviewLoading(false,_exited?'训练已退出 · 权重已保存':'训练未启动');
+      // 训练没了就不会再有预览推回来：把"等待中"的转圈和提示一起收掉，
+      // 否则按钮会一直转到看门狗超时才停（看起来像卡死）。
+      abortPreviewWait();
+      ['btn-save','btn-quit','btn-refresh','btn-auto-refresh','btn-trash','btn-trash-refresh'].forEach(id=>document.getElementById(id).disabled=true);
+    }else if(trainingState==='stopping'){
+      setPreviewLoading(false,'正在保存并退出 · 进度见终端上方的进度条…');
+      setTerminalEmptyHint('正在保存并退出 · 进度见终端上方的进度条…');
+    }else if(starting){
+      setPreviewLoading(true,'训练启动中 · 正在加载模型与样本（约 3–5 分钟）…');
+      setTerminalEmptyHint('训练启动中 · 正在加载模型与样本（约 3–5 分钟）…');
+      // 6789 一旦开始服务就自动接上，不让用户手动刷新
+      try{
+        if(Date.now()-(_runtimeProbeAt||0)>4000){
+          _runtimeProbeAt=Date.now();
+          var _rt=await (await fetch('/api/runtime')).json();
+          if(_rt&&(_rt.mode==='proxy'||_rt.mode==='legacy')){location.reload();return;}
+        }
+      }catch(_){}
+    }else if(reconnect&&(before==='stopped'||!trainingEvents)){
+      await initMonitorRuntime();connect();
+    }
+    setConnectionStatus('');
+  }catch(_){}finally{trainingStatusBusy=false;}
+}
+async function quickStartTraining(){
+  var button=document.getElementById('btn-start-training');button.disabled=true;
+  trainingState='starting';
+  setConnectionStatus('正在启动训练…');
+  try{
+    var response=await fetch('/api/training/resume',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+    var data=await response.json();if(!response.ok)throw new Error(data.error||'启动失败');
+    await refreshTrainingStatus(true);
+  }catch(error){trainingState='stopped';setConnectionStatus('');addLog(error.message,true);button.disabled=false;}
+}
+async function forceStopTraining(){
+  if(trainingStopBusy||!trainingTarget)return;
+  var target={...trainingTarget};
+  if(!confirm('强制中止 '+target.model+' 的训练及其子进程？\n不会保存尚未保存的训练进度。此操作无法撤销。'))return;
+  trainingStopBusy=true;
+  var button=document.getElementById('btn-force-stop');button.disabled=true;button.setAttribute('aria-busy','true');
+  document.getElementById('btn-start-training').disabled=true;
+  try{
+    var response=await fetch('/api/training/force-stop',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pid:target.pid,started_at:target.started_at})});
+    var data=await response.json();
+    if(!response.ok||!data.ok){
+      var detail=(data.remaining||[]).map(item=>'PID '+item.pid+': '+item.error).join('；');
+      throw new Error((data.error||data.message||'强制中止失败')+(detail?' · '+detail:''));
+    }
+    addLog(data.message||'已强制中止训练');
+  }catch(error){addLog(error.message,true);}
+  finally{trainingStopBusy=false;button.removeAttribute('aria-busy');await refreshTrainingStatus(false);}
+}
+setInterval(function(){if(!document.hidden)refreshTrainingStatus(true);},5000);
+
+// ?autostart=1：入口页的「看板」卡片一直指向它，但以前没有任何代码消费这个参数，
+// 于是只是把"没连训练的看板"打开。这里按需拉起训练，起来后自动刷新。
+async function autostartTraining() {
+  var query = new URLSearchParams(location.search);
+  if (query.get('autostart') !== '1') return;
+  // 'proxy'/'legacy' = 6789 已应答，不用再启动；其余（archive/offline/demo）都该去启动训练。
+  if (monitorRuntime.mode === 'proxy' || monitorRuntime.mode === 'legacy') return;
+  // 30 秒内不重复尝试（防抖），超过就允许重试 —— 之前是"一个标签页只试一次"，
+  // 第一次失败后刷新都没用，看起来就是"永远连不上"。
+  var triedAt = Number(sessionStorage.getItem('dfl-autostart-at') || 0);
+  if (Date.now() - triedAt < 30000) return;
+  sessionStorage.setItem('dfl-autostart-at', String(Date.now()));
+  setStatusText('正在启动训练…');
+  try {
+    var response = await fetch('/api/training/resume', {method: 'POST'});
+    var result = await response.json().catch(function () { return {}; });
+    if (!response.ok) throw new Error(result.error || ('启动失败（HTTP ' + response.status + '）'));
+    setStatusText('训练已启动 · 正在加载模型与样本（约 3–5 分钟，完成后自动刷新）…');
+    for (var i = 0; i < 300; i++) {
+      await new Promise(function (resolve) { setTimeout(resolve, 2000); });
+      try {
+        var runtime = await (await fetch('/api/runtime')).json();
+        if (runtime && (runtime.mode === 'proxy' || runtime.mode === 'legacy')) { location.reload(); return; }
+        if (i % 7 === 6) {
+          try {
+            var status = await (await fetch('/api/training/resume')).json();
+            if (status && status.running === false && status.process_present === false) {
+              setStatusText('训练进程在加载阶段退出了，去看 logs\\training-resume.log');
+              return;
+            }
+          } catch (_) { /* ignore */ }
+        }
+      } catch (_) { /* 训练刚起，接口还没通 */ }
+    }
+    setStatusText('训练启动超时：去看板看终端输出，或检查 logs\\ui-services\\monitor.log');
+  } catch (error) {
+    sessionStorage.removeItem('dfl-autostart-at');   // 允许马上重试
+    setStatusText(error.message);
+  }
+}
+
+// 状态栏：没有终端卡片时也要有地方显示（复用 #terminal-status）
+function setStatusText(text) {
+  var status = document.getElementById('terminal-status');
+  if (status) status.textContent = text || '';
+  addLog(text);
+}
+
+async function initMonitorRuntime() {
+  try {
+    var response = await fetch('/api/runtime');
+    if (!response.ok || !(response.headers.get('Content-Type') || '').includes('application/json')) throw new Error();
+    monitorRuntime = await response.json();
+  } catch (_) {
+    // Existing embedded trainer versions lack this route. The UI does not invent a command.
+    monitorRuntime = {mode:'legacy',label:'训练服务 · 旧版接口',capabilities:{preview:true,save:true,quit:true,edit:true,trash:true}};
+  }
+  await refreshTrainingStatus(false);
+  var caps = monitorRuntime.capabilities || {};
+  if(trainingState==='stopped')caps=monitorRuntime.capabilities={preview:false,save:false,quit:false,edit:false,trash:false};
+  setConnectionStatus(trainingState==='stopped'?'未启动':caps.preview?'连接中':'未连接');
+  restorePreviewCache();
+  refreshUndoStatus();
+  refreshTerminal();
+  [['btn-refresh','preview'],['btn-auto-refresh','preview'],['btn-save','save'],['btn-quit','quit'],['btn-trash','trash'],['btn-trash-refresh','trash']].forEach(function(pair){
+    var el = document.getElementById(pair[0]);
+    el.disabled = !caps[pair[1]];
+    if (!caps[pair[1]]) el.title = '当前模式不支持此操作';
+  });
+  setPreviewLoading(!!caps.preview, trainingState==='stopped'?'训练未启动':caps.preview ? '正在连接预览，稍后自动加载…' : '训练界面暂不可用');
+  autostartTraining();
+}
+
+function previewImageReady() {
+  var image=document.getElementById('preview-img');
+  return image.style.display!=='none'&&image.complete&&image.naturalWidth>0;
+}
+
+function setPreviewLoading(loading,message) {
+  if(trainingState==='stopped'){loading=false;message='训练未启动';}
+  var empty=document.getElementById('preview-empty');
+  document.querySelector('.preview-wrap').setAttribute('aria-busy',String(loading));
+  empty.hidden=previewImageReady();
+  document.getElementById('preview-skeleton').hidden=!loading;
+  document.getElementById('preview-empty-text').textContent=message||'正在加载预览…';
+  document.getElementById('preview-retry').hidden=loading||!monitorRuntime.capabilities.preview;
+  fitPreview();
+}
+
+function fitPreviewPlaceholder() {
+  var empty=document.getElementById('preview-empty');
+  var skeleton=document.getElementById('preview-skeleton');
+  if(empty.hidden||skeleton.hidden)return;
+  layoutPreviewTools(1.25);
+  var area=document.querySelector('.preview-wrap');
+  var messageHeight=document.getElementById('preview-empty-text').offsetHeight;
+  var gap=parseFloat(getComputedStyle(empty).rowGap)||8;
+  var height=Math.max(1,area.clientHeight-messageHeight-gap);
+  skeleton.style.width=Math.max(1,Math.floor(Math.min(area.clientWidth,height*1.25)))+'px';
+}
+
+function choosePreviewLayout(width,height,ratio,tools){
+  var gap=8,fullWidth=Math.min(width,height*ratio),fullHeight=fullWidth/ratio;
+  function candidate(position,right,bottom){
+    var w=Math.max(1,Math.min(width-right,(height-bottom)*ratio));
+    return {position:position,right:right,bottom:bottom,width:w,height:w/ratio};
+  }
+  if((width-fullWidth)/2>=tools.width+gap&&height>=tools.height)return candidate('right',0,0);
+  if((height-fullHeight)/2>=tools.horizontalHeight+gap)return candidate('bottom',0,0);
+  var right=candidate('right',tools.width+gap,0);
+  var bottom=candidate('bottom',0,tools.horizontalHeight+gap);
+  return height>=tools.height&&right.width>=bottom.width?right:bottom;
+}
+// 一个 flex 容器的两个方向的高度：导航组竖排是两行按钮，横排折成一行。
+// 不能直接读 offsetHeight——读到的高度决定选哪种布局，而布局又决定高度，
+// 两者互相拉扯会让工具栏在「右侧」和「底部」之间反复跳。
+function bothOrientations(node){
+  var style=getComputedStyle(node),children=Array.from(node.children);
+  var columnGap=parseFloat(style.columnGap)||0;
+  var padY=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
+  var marY=(parseFloat(style.marginTop)||0)+(parseFloat(style.marginBottom)||0);
+  var heights=children.map(function(child){return child.offsetHeight;});
+  return {
+    width:node.offsetWidth,
+    column:heights.reduce(function(a,b){return a+b;},0)+columnGap*Math.max(0,children.length-1)+padY+marY,
+    row:Math.max(0,...heights)+padY+marY
+  };
+}
+function layoutPreviewTools(ratio){
+  var content=document.querySelector('.preview-content'),area=document.querySelector('.preview-wrap');
+  var toolbar=document.querySelector('.preview-toolbar'),style=getComputedStyle(toolbar);
+  var gap=parseFloat(style.columnGap)||0,padX=(parseFloat(style.paddingLeft)||0)+(parseFloat(style.paddingRight)||0);
+  var padY=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
+  var nav=toolbar.querySelector('.preview-nav'),navBox=nav?bothOrientations(nav):null;
+  var items=Array.from(toolbar.children).map(function(node){
+    if(navBox&&node===nav)return navBox;
+    var height=node.offsetHeight;
+    return {width:node.offsetWidth,column:height,row:height};
+  });
+  var maxWidth=Math.max(32,...items.map(item=>item.width));
+  var maxRowHeight=Math.max(32,...items.map(item=>item.row));
+  var rows=1,rowWidth=0,available=Math.max(1,content.clientWidth-padX);
+  items.forEach(function(item){if(rowWidth&&rowWidth+gap+item.width>available){rows++;rowWidth=0;}rowWidth+=(rowWidth?gap:0)+item.width;});
+  var tools={width:maxWidth+padX,height:items.reduce((sum,item)=>sum+item.column,0)+(items.length-1)*gap+padY,
+             horizontalHeight:rows*maxRowHeight+(rows-1)*gap+padY};
+  var layout=choosePreviewLayout(content.clientWidth,content.clientHeight,ratio,tools);
+  content.dataset.tools=layout.position;
+  area.style.right=layout.right+'px';area.style.bottom=layout.bottom+'px';
+  return layout;
+}
+// 预览图贴着卡片边（尤其是贴到圆角上）时，四角跟卡片同心：
+// 内圆角 = 卡片圆角 − 图到卡片边界的实际距离。
+// 只在两个方向都贴近的那个角上生效——悬空的角保持直角，
+// 否则会出现"离边很远却自己圆了"的假圆角。
+function applyPreviewCorners() {
+  var img = document.getElementById('preview-img');
+  var content = document.querySelector('.preview-content');
+  if (!img || !content || img.style.display === 'none' || !img.naturalWidth) return;
+  var card = content.closest('.card--preview') || content.parentElement;
+  if (!card) return;
+  var outer = parseFloat(getComputedStyle(card).borderTopLeftRadius) || 0;
+  var rect = img.getBoundingClientRect(), box = card.getBoundingClientRect();
+  if (!outer || rect.width < 1 || rect.height < 1) { img.style.borderRadius = ''; return; }
+  var limit = Math.min(rect.width, rect.height) / 2;
+  function edge(distance) { return Math.max(0, Math.min(outer - distance, limit)); }
+  var top = edge(rect.top - box.top), left = edge(rect.left - box.left);
+  var right = edge(box.right - rect.right), bottom = edge(box.bottom - rect.bottom);
+  var corners = [Math.min(top, left), Math.min(top, right), Math.min(bottom, right), Math.min(bottom, left)];
+  img.style.borderRadius = corners.map(function (v) { return (Math.round(v * 10) / 10) + 'px'; }).join(' ');
+}
+
+function chooseChartHeight(budget,previewWidth,ratio,minimum,maximum,toolbarReserve){
+  return Math.max(minimum,Math.min(maximum,budget-previewWidth/ratio-toolbarReserve));
+}
+function balanceWorkspace(){
+  var main=document.querySelector('main'),dash=document.getElementById('dash');
+  var content=document.querySelector('.preview-content'),bottom=document.querySelector('.workspace-bottom');
+  var body=document.querySelector('.activity-body'),image=document.getElementById('preview-img');
+  if(!main||!content.clientWidth||!content.clientHeight)return;
+  var style=getComputedStyle(main),padding=(parseFloat(style.paddingTop)||0)+(parseFloat(style.paddingBottom)||0);
+  var gap=parseFloat(style.rowGap)||0,chartOverhead=dash.offsetHeight-body.offsetHeight;
+  var bottomOverhead=bottom.offsetHeight-content.clientHeight;
+  var ratio=image.naturalWidth&&image.naturalHeight?image.naturalWidth/image.naturalHeight:1.25;
+  var narrow=main.clientWidth<760;
+  var next=Math.round(chooseChartHeight(main.clientHeight-padding-gap-chartOverhead-bottomOverhead,
+    content.clientWidth,ratio,narrow?160:168,narrow?220:260,content.clientWidth>=292?48:84));
+  if(main.style.getPropertyValue('--chart-height')!==next+'px')main.style.setProperty('--chart-height',next+'px');
+}
+function fitPreview() {
+  balanceWorkspace();
+  var img = document.getElementById('preview-img');
+  var wrap = document.querySelector('.preview-img-wrap');
+  var area = document.querySelector('.preview-wrap');
+  if (!img || !img.naturalWidth || img.style.display === 'none') {fitPreviewPlaceholder();return;}
+  var layout=layoutPreviewTools(img.naturalWidth/img.naturalHeight);
+  var width = layout.width;
+  var nextWidth=Math.max(1,Math.floor(width))+'px';
+  var changed=wrap.style.width!==nextWidth;
+  if(changed)wrap.style.width=nextWidth;
+  document.getElementById('preview-empty').hidden = true;
+  if (changed && typeof renderLabels === 'function') renderLabels();
+  applyPreviewCorners();
+}
+
+function setConnectionStatus(label){
+  var text=label;
+  if(trainingState==='exited')text='训练进程已退出';
+  else if(trainingState==='stopping')text='退出训练中 · 正在保存（进度见终端）';
+  else if(trainingState==='stopped')text='未启动';
+  else if(trainingState==='starting')text='启动中 · 加载模型与样本';
+  else if(trainingState==='unreachable')text='训练中 · 看板端口未响应（数据来自日志）';
+  else if(trainingState==='running')text=trainingStreamConnected?'训练中':'训练中 · 预览暂不可用';
+  document.getElementById('runtime-label').textContent=text;
+}
+function setBottomPane(pane){
+  document.querySelector('.workspace-bottom').dataset.pane=pane;
+  document.querySelectorAll('[data-bottom-pane]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.bottomPane===pane)));
+  fitPreview();
+  if(pane==='terminal'){var output=document.getElementById('training-output');output.scrollTop=output.scrollHeight;}
+}
+
+function toggleLossLine(index) {
+  if (hiddenLossIndices.has(index)) hiddenLossIndices.delete(index); else hiddenLossIndices.add(index);
+  document.querySelectorAll('#legend [data-idx]').forEach(function(el){
+    el.setAttribute('aria-pressed',String(!hiddenLossIndices.has(Number(el.dataset.idx))));
+  });
+  drawChart();
+}
+
+function renderLossLegend() {
+  var host = document.getElementById('legend');
+  host.replaceChildren();
+  lossNames.forEach(function(name,index){
+    var button = document.createElement('button');
+    button.type = 'button'; button.className = 'leg'; button.dataset.idx = index;
+    button.setAttribute('aria-pressed',String(!hiddenLossIndices.has(index)));
+    button.setAttribute('aria-label','显示 ' + name + ' 曲线');
+    var mark = document.createElement('span');mark.className = 'leg-dot';mark.style.color = COLORS[index % COLORS.length];
+    button.append(mark,document.createTextNode(name));
+    button.addEventListener('click',function(){toggleLossLine(index);});host.append(button);
+  });
+}
+
+document.addEventListener('DOMContentLoaded',function(){
+  var image = document.getElementById('preview-img');
+  image.addEventListener('load',function(){
+    setPreviewLoading(false);
+    fitPreview();
+    var wrap = image.parentElement;
+    wrap.classList.remove('is-changing');
+    requestAnimationFrame(function(){wrap.classList.add('is-changing');});
+  });
+  image.addEventListener('error',function(){
+    image.style.display='none';
+    abortPreviewWait();
+    setPreviewLoading(false,'预览图片加载失败，请重试');
+  });
+  document.getElementById('preview-retry').addEventListener('click',function(){requestPreview();});
+  var previousPreviewWidth=-1,previousPreviewHeight=-1;
+  var resize = new ResizeObserver(function(entries){entries.forEach(function(entry){
+    if(entry.target.classList.contains('preview-wrap')){
+      if(Math.abs(entry.contentRect.width-previousPreviewWidth)>.5||Math.abs(entry.contentRect.height-previousPreviewHeight)>.5){previousPreviewWidth=entry.contentRect.width;previousPreviewHeight=entry.contentRect.height;fitPreview();}
+    }else{
+      if(typeof resizeCanvas === 'function')resizeCanvas();
+      fitPreview();
+    }
+  });});
+  resize.observe(document.querySelector('.preview-wrap'));
+  resize.observe(document.getElementById('chart-wrap'));
+  document.querySelectorAll('[data-bottom-pane]').forEach(button=>button.addEventListener('click',()=>setBottomPane(button.dataset.bottomPane)));
+  window.addEventListener('resize',fitPreview);
+  document.addEventListener('visibilitychange',function(){if(!document.hidden)refreshTerminal();});
+  terminalTimer=setInterval(refreshTerminal,3000);
+});
+
+var terminalFollowing=true,terminalFetching=false,terminalStreams=[];
+var legacyTerminal={pid:null,snapshots:{},rows:[]},learningRatePid=null;
+function formatTerminalText(text){
+  return String(text||'').replace(/正在创建备份(?:\.{3}|…+)?/g,'Creating backup...').replace(/正在保存(?:\.{3}|…+)?/g,'Saving model...').replace(/\[lr:[^\]\r\n]*\]/g,'').split('\n').map(function(line){
+    return line.startsWith('[WebUI]')?line.replace(/（本地）|\(本地\)/g,'(local)').replace(/（/g,'(').replace(/）/g,')'):line;
+  }).join('\n');
+}
+function terminalResponseText(data){
+  if(legacyTerminal.pid!==data.pid)legacyTerminal={pid:data.pid,snapshots:{},rows:[]};
+  // New monitors deliver merged history; old embedded trainers only return the
+  // latest CR iteration. Retain those observed iterations across polls too.
+  if(data.text!==undefined)return formatTerminalText(data.text);
+  (data.streams||[]).forEach(function(stream){
+    var text=formatTerminalText(stream.text),lines=text.split('\n');
+    if(lines[lines.length-1]==='')lines.pop();
+    var previous=legacyTerminal.snapshots[stream.name];
+    if(previous&&previous.text===text)return;
+    var old=previous?previous.lines:[],best=0,end=0;
+    var lengths=new Array(lines.length+1).fill(0);
+    old.forEach(function(line){
+      var next=new Array(lines.length+1).fill(0);
+      lines.forEach(function(value,index){
+        if(line===value){next[index+1]=lengths[index]+1;if(next[index+1]>=best){best=next[index+1];end=index+1;}}
+      });lengths=next;
+    });
+    var added=lines.slice(best?end:0);
+    var completeLoss=/^\[\d\d:\d\d:\d\d\]\[#\d+\]\[[^\]]+\](?:\[-?[0-9.]+(?:[eE][+-]?\d+)?\]){2,10}$/;
+    if(previous&&!previous.text.endsWith('\n')&&added.length&&!completeLoss.test(old[old.length-1]||'')){
+      for(var i=legacyTerminal.rows.length-1;i>=0;i--)if(legacyTerminal.rows[i].name===stream.name){legacyTerminal.rows.splice(i,1);break;}
+    }
+    added.forEach(function(line){legacyTerminal.rows.push({name:stream.name,line:line});});
+    legacyTerminal.snapshots[stream.name]={text:text,lines:lines};
+  });
+  legacyTerminal.rows=legacyTerminal.rows.slice(-180);
+  return legacyTerminal.rows.map(function(row){return row.line;}).join('\n');
+}
+function applyLearningRate(data){
+  // 训练没了就别把 LR 清成破折号：退出后这些数字应该冻结在最后一刻，方便回看
+  if(!data||!data.pid)return;
+  if(learningRatePid!==data.pid){learningRatePid=data.pid;document.getElementById('s-lr').textContent='—';}
+  var raw=data.text!==undefined?data.text:(data.streams||[]).map(function(stream){return stream.text||'';}).join('\n');
+  var matches=Array.from(raw.matchAll(/\[lr:([^\]]+)\]/g));
+  if(!matches.length)return;
+  var value=matches.length?Number(matches[matches.length-1][1]):NaN;
+  document.getElementById('s-lr').textContent=Number.isFinite(value)&&value>=0?value.toExponential(2).toUpperCase():'—';
+}
+function applyTrainingSummary(summary){
+  var card=document.getElementById('stat-card');
+  if(!summary)return;
+  if(summary.status!=='ready'||!Number.isFinite(summary.iter)||!Number.isFinite(summary.src)||!Number.isFinite(summary.dst)){
+    document.getElementById('s-loss-src').textContent='—';document.getElementById('s-loss-dst').textContent='—';
+    card.title='WAITING FOR MODEL SAVE SUMMARY';return;
+  }
+  document.getElementById('s-loss-src').textContent=summary.src.toFixed(4);
+  document.getElementById('s-loss-dst').textContent=summary.dst.toFixed(4);
+  card.title=summary.note||('SAVED MEAN · #'+summary.iter.toLocaleString()+' · '+summary.time+(summary.count?' · '+summary.count+' STEPS':'')+'\n'+(summary.start_iter?'ITER '+summary.start_iter+'–'+summary.iter:'PREVIOUS SAVE INTERVAL; START ITER UNKNOWN'));
+}
+function applyLossRate(rate){
+  var host=document.getElementById('loss-rate-stat');
+  if(!rate)return;   // 进程刚退出时后端可能不给这一项：保留上一次的数字
+  var ready=rate.status==='ready'&&Number.isFinite(rate.src_per_hour)&&Number.isFinite(rate.dst_per_hour);
+  ['src','dst'].forEach(function(side){
+    var value=ready?rate[side+'_per_hour']:null;
+    document.getElementById('s-rate-'+side).textContent=ready?(Math.abs(value).toFixed(4)+' '+(Math.abs(value)<.00005?'→':value<0?'↓':'↑')):'—';
+  });
+  host.title=ready&&rate.estimated?(rate.note||'ESTIMATE'):
+    (ready?'SAVED MEAN TREND · LAST 1 H · '+rate.span_minutes+' MIN · '+rate.count+' SAVES · ↓ DOWN / ↑ UP':'WAITING FOR AT LEAST 3 SAVES SPANNING 30 MIN');
+}
+// —— 阶段账本（后端 WebUI/training_stages.py）——
+// 参数一变就是一个新阶段，后端记下这个阶段练了多少 iter，以及相对上一阶段动了哪些参数。
+function _stageBrief(value){
+  if(value===true)return '开';
+  if(value===false)return '关';
+  if(value===null||value===undefined)return '—';
+  if(typeof value==='number')return (value!==0&&Math.abs(value)<.001)?value.toExponential(2):String(value);
+  return String(value);
+}
+function _stageChangeText(changed){
+  var keys=Object.keys(changed||{});
+  if(!keys.length)return '';
+  var parts=keys.slice(0,6).map(function(key){
+    var pair=changed[key]||[];
+    return key+' '+_stageBrief(pair[0])+' → '+_stageBrief(pair[1]);
+  });
+  if(keys.length>6)parts.push('…共 '+keys.length+' 项');
+  return parts.join('；');
+}
+function applyStage(stage,session){
+  var host=document.getElementById('stat-stage'),key=document.getElementById('s-stage-k'),value=document.getElementById('s-stage');
+  if(!host||!value)return;
+  if(session&&session.status==='ready'&&Number.isFinite(session.steps)){
+    key.textContent='RUN STEPS';value.textContent=session.steps.toLocaleString();
+    host.title='CURRENT PROCESS · START #'+session.start_iter.toLocaleString()+' → #'+session.current_iter.toLocaleString()
+      +(stage&&stage.status==='ready'?'\nSTAGE '+stage.index+' · '+Number(stage.iters||0).toLocaleString()+' ITER':'');
+    return;
+  }
+  if(!stage||stage.status!=='ready'){
+    key.textContent='STAGE';value.textContent='—';
+    host.title='等待训练输出：参数一变就是一个新阶段，后端同时记下这个阶段练了多少 iter';
+    return;
+  }
+  var iters=Number(stage.iters||0);
+  key.textContent='STAGE '+(stage.index||1);
+  value.textContent=iters.toLocaleString();
+  var lines=['本阶段 #'+(stage.index||1)+' · '+iters.toLocaleString()+' ITER',
+             '起始 #'+Number(stage.first_iter||0).toLocaleString()+' → 当前 #'+Number(stage.last_iter||0).toLocaleString()];
+  if(stage.runs>1)lines.push('中途断开 '+stage.runs+' 次，参数没变仍算同一阶段');
+  var changed=_stageChangeText(stage.changed);
+  lines.push(changed?'相对上一阶段: '+changed:'首个阶段：完整参数已入账 train_stages.json');
+  host.title=lines.join('\n');
+}
+// 终端没有真实输出时显示一句提示（启动中/未连接），有输出就不再覆盖
+function setTerminalEmptyHint(text){
+  var output=document.getElementById('training-output');
+  var card=document.getElementById('terminal-card');
+  if(!output||!output.dataset)return;
+  if(output.dataset.hint!=='1'&&(output.textContent||'').trim()!=='')return;
+  output.textContent=text||'';
+  output.dataset.hint='1';
+  if(card&&card.classList)card.classList.toggle('is-empty',!(text||'').trim());
+}
+function renderTerminalOutput(text){
+  var output=document.getElementById('training-output');
+  if((text||'').trim()&&output.dataset)delete output.dataset.hint;
+  if(output.textContent!==text)output.textContent=text||'';
+  output.scrollTop=output.scrollHeight;
+  // 没有输出时把「尚未连接训练终端」这类提示摆到卡片正中（而不是底部一行脚注）
+  var card=document.getElementById('terminal-card');
+  if(card&&card.classList)card.classList.toggle('is-empty',!(text||'').trim());
+}
+// —— 保存/退出进度 ——
+// 退出训练要写 2–3 GB（data.dat + 5 个权重），训练侧只打一行 \r 进度，终端来不及显示；
+// 以前 refreshTerminal 一见 quitPending 就停轮询，用户看到的就是"点了退出就直接断线"。
+// 现在：进度条读 WebUI/save_progress.py（模型目录里 .tmp 的写入量），
+// 进程真的没了才结束终端，并把最后一屏保留下来 + 追加一行退出记录。
+var lastTerminalText = '', terminalExited = false;
+
+function applySaveProgress(save){
+  var host = document.getElementById('save-progress');
+  if(!host) return;
+  var fill = document.getElementById('save-progress-fill');
+  var text = document.getElementById('save-progress-text');
+  var label = '', percent = null;
+  if(save && save.status === 'saving'){
+    var step = (Number.isFinite(save.total) && save.total > 0)
+      ? '（' + Math.min((save.completed || 0) + 1, save.total) + '/' + save.total + '）' : '';
+    label = '正在保存 ' + (save.current || '权重') + step + ' · ' + (save.percent || 0) + '%';
+    percent = save.percent || 0;
+  } else if(save && save.status === 'done'){
+    label = '保存完成 · 100%'; percent = 100;
+  } else if(trainingState === 'stopping'){
+    // 点了退出但训练还在当前迭代里：说明还没走到能保存的边界
+    label = '等待训练走到迭代边界，随后开始保存…'; percent = null;
+  }
+  host.setAttribute('data-show', label ? '1' : '0');
+  if(!label){ if(fill) fill.style.width = '0'; return; }
+  if(text) text.textContent = label;
+  host.setAttribute('aria-label', label);
+  if(fill){
+    fill.setAttribute('data-indeterminate', percent === null ? '1' : '0');
+    fill.style.width = (percent === null ? 100 : Math.max(0, Math.min(100, percent))) + '%';
+  }
+}
+
+// 进程没了：保留最后一屏（以前会变回"未找到可验证的训练进程输出"），
+// 追加一行退出记录，然后停掉轮询。
+function terminateTerminal(reason){
+  applySaveProgress(null);
+  if(!terminalExited){
+    terminalExited = true;
+    var stamp = new Date().toLocaleTimeString();
+    var head = (lastTerminalText || '').replace(/\s+$/, '');
+    lastTerminalText = (head ? head + '\n' : '') + '[WebUI] ' + (reason || '训练进程已退出') + ' · ' + stamp;
+    renderTerminalOutput(lastTerminalText);
+  }
+  var status = document.getElementById('terminal-status');
+  if(status) status.textContent = '训练已退出，可以关闭此页';
+  if(terminalTimer){clearInterval(terminalTimer);terminalTimer=null;}
+}
+
+// 重新开训（快速启动/入口页拉起）时把轮询接回来
+function ensureTerminalTimer(){
+  terminalExited = false;
+  if(!terminalTimer) terminalTimer = setInterval(refreshTerminal, 3000);
+}
+
+async function refreshTerminal(){
+  if(terminalFetching||document.hidden)return;terminalFetching=true;
+  var output=document.getElementById('training-output');var status=document.getElementById('terminal-status');
+  try{
+    var response=await fetch('/api/terminal');
+    if(!response.ok||!(response.headers.get('Content-Type')||'').includes('application/json'))throw new Error();
+    var data=await response.json();terminalStreams=data.streams||[];
+    applyTrainingSummary(data.summary);
+    applyLossRate(data.loss_rate);
+    applyStage(data.stage,data.session);
+    applyLearningRate(data);
+    applySaveProgress(data.save);
+    var text=terminalResponseText(data);
+    if(text)lastTerminalText=text;
+    renderTerminalOutput(text||lastTerminalText);
+    // 没有 pid = 训练进程真的没了（不是"暂时读不到输出"）。这时候才收尾。
+    if(!data.pid){
+      if(quitPending||trainingState==='exited'||trainingState==='stopping'||(lastTerminalText||'').trim()){
+        terminateTerminal((quitPending||trainingState==='exited')?'训练进程已退出 · 权重已保存':'训练进程已退出');
+        return;
+      }
+      status.textContent=trainingState==='stopped'?'训练未启动':'';
+      return;
+    }
+    status.textContent=trainingState==='stopped'?'训练未启动'
+      :(data.streams&&data.streams.length?'' : (data.message||''));
+    document.getElementById('terminal-card').title='PID '+data.pid;
+  }catch(_){status.textContent='终端输出暂不可用，请从控制中心打开独立看板；保留最后输出';}
+  finally{terminalFetching=false;}
+}
+
+</script>
+<!-- monitor:view:end -->
+<!-- monitor:chart:start -->
+<script>
+/* Chart chrome uses the shared design tokens; data stays in original loss units. */
+const CSSV = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
+const _fpx = k => parseFloat(CSSV(k)) * devicePixelRatio;
+const COLORS = [CSSV('--accent'),CSSV('--ink'),CSSV('--ink-2'),CSSV('--ramp-3'),CSSV('--accent')];
+let hiddenLossIndices=new Set(),lossHistory=[],lossNames=[];
+const chartStore=new LossChartData.Store();
+const chartState={axis:'step',range:'all',bounds:null,span:15,band:true,metric:'loss',locked:null,hover:null,hoverY:null,drag:null,expanded:false};
+let chartGeometry=null,chartRequest=0,chartHistoryBusy=false,chartPoll=null;
+const canvas=document.getElementById('chart'),ctx=canvas.getContext('2d');
+const chartOverlay=document.getElementById('chart-overlay'),overlayCtx=chartOverlay.getContext('2d');
+const chartTip=document.getElementById('chart-tooltip');
+const chartNode=id=>document.getElementById(id);
+const chartX=row=>chartState.axis==='time'?row.ts:row.step;
+const chartName=i=>(lossNames[i]||('LOSS '+(i+1))).toUpperCase();
+const chartColor=i=>chartState.metric==='loss'?COLORS[i%COLORS.length]:COLORS[0];
+function chartColumns(){return chartState.metric==='loss'?[0,1].filter(i=>i<lossNames.length):[Number(chartState.metric)].filter(i=>i<lossNames.length);}
+function visibleChartColumns(){return chartColumns().filter(i=>!hiddenLossIndices.has(i));}
+function syncChartData(){
+  const rows=chartStore.rows('step');lossHistory=rows.map(row=>row.loss);
+  const count=rows.reduce((n,row)=>Math.max(n,row.loss.length),0);
+  const labels=count===5?['src','dst','d_gan','g_gan','opt']:['src','dst','opt'];
+  const names=Array.from({length:count},(_,i)=>labels[i]||('loss '+(i+1)));
+  if(names.join()!==lossNames.join()){
+    lossNames=names;
+    const select=chartNode('chart-metric');select.replaceChildren(new Option('SRC / DST','loss'));
+    names.forEach((name,i)=>{if(i>1)select.add(new Option(name.toUpperCase(),String(i)));});
+    if(chartState.metric!=='loss'&&Number(chartState.metric)>=count)chartState.metric='loss';
+    select.value=chartState.metric;renderLossLegend();
+  }
+  const hasTimes=new Set(chartStore.records.filter(row=>row.ts!==null).map(row=>row.ts)).size>=2;
+  chartNode('chart-axis').options[1].disabled=!hasTimes;
+  if(chartState.axis==='time'&&!hasTimes){chartState.axis='step';chartNode('chart-axis').value='step';chartState.bounds=null;}
+  chartNode('chart-axis-note').textContent=hasTimes?'时间轴仅显示带真实时间戳的记录':'历史没有逐步时间戳，时间轴暂不可用';
+  chartNode('chart-band').disabled=chartState.span===0;
+  updateChartRangeControls();drawChart();
+}
+function appendChartRecord(data){if(chartStore.append(data))syncChartData();}
+async function loadChartHistory(){
+  if(chartHistoryBusy)return;chartHistoryBusy=true;
+  try{
+    const response=await fetch('/api/loss-series');
+    if(!response.ok||!(response.headers.get('Content-Type')||'').includes('application/json'))throw Error('legacy');
+    const payload=await response.json(),before=chartStore.modelKey;
+    if(!chartStore.replace(payload))throw Error('legacy');
+    if(before&&before!==chartStore.modelKey){chartState.bounds=null;chartState.locked=null;chartState.range='all';}
+    syncChartData();
+  }catch(_){
+    try{const response=await fetch('/loss-history');if(response.ok){chartStore.legacyHistory(await response.json());syncChartData();}}catch(_){}
+  }finally{chartHistoryBusy=false;}
+  if(chartPoll===null)chartPoll=setInterval(()=>{if(!document.hidden)loadChartHistory();},30000);
+}
+function toggleLossLine(index){
+  if(hiddenLossIndices.has(index))hiddenLossIndices.delete(index);else hiddenLossIndices.add(index);
+  renderLossLegend();drawChart();
+}
+function renderLossLegend(){
+  const host=chartNode('legend');host.replaceChildren();
+  chartColumns().forEach(index=>{
+    const button=document.createElement('button');button.type='button';button.className='leg';
+    button.dataset.idx=index;button.setAttribute('aria-pressed',String(!hiddenLossIndices.has(index)));
+    button.setAttribute('aria-label','显示 '+chartName(index)+' 曲线');
+    const mark=document.createElement('span');mark.className='leg-dot';mark.style.color=chartColor(index);
+    if(index%2)mark.classList.add('leg-dot--dashed');
+    button.append(mark,document.createTextNode(chartName(index)));button.onclick=()=>toggleLossLine(index);host.append(button);
+  });
+}
+function updateChartRangeControls(){
+  const time=chartState.axis==='time';
+  document.querySelectorAll('[data-chart-range]').forEach(button=>{
+    const value=button.dataset.chartRange;
+    button.textContent=value==='all'?'已载入':time?(value==='1000'?'1 h':'6 h'):(value==='1000'?'1K':'10K');
+    button.title=value==='all'?'全部已载入记录，最多 10,000 点':time?'最近 '+(value==='1000'?'1':'6')+' 小时':'最近 '+Number(value).toLocaleString()+' 次迭代';
+    button.setAttribute('aria-label',button.title);
+    button.setAttribute('aria-pressed',String(chartState.range===value&&!chartState.bounds));
+  });
+  chartNode('chart-latest').hidden=!chartState.bounds;
+  chartNode('chart-y-lock').setAttribute('aria-pressed',String(!!chartState.locked));
+  chartNode('chart-y-lock').textContent=chartState.locked?'Y 轴已锁定':'锁定 Y 轴范围';
+}
+function setChartRange(value){chartState.range=value;chartState.bounds=null;chartState.hover=null;updateChartRangeControls();drawChart();}
+function chartBounds(rows){
+  if(chartState.bounds)return chartState.bounds;
+  if(!rows.length)return {min:0,max:1};
+  const max=chartX(rows.at(-1)),first=chartX(rows[0]);
+  const extent=chartState.axis==='time'?(chartState.range==='1000'?3600:21600):Number(chartState.range);
+  return {min:chartState.range==='all'?first:Math.max(first,max-extent+(chartState.axis==='step'?1:0)),max};
+}
+function resizeCanvas(){
+  const wrap=chartNode('chart-wrap');if(!wrap.clientWidth||!wrap.clientHeight)return;
+  for(const target of [canvas,chartOverlay]){
+    target.width=Math.round(wrap.clientWidth*devicePixelRatio);target.height=Math.round(wrap.clientHeight*devicePixelRatio);
+    target.style.width=wrap.clientWidth+'px';target.style.height=wrap.clientHeight+'px';
+  }
+  drawChart();
+}
+function drawChart(){
+  if(chartRequest)return;
+  chartRequest=requestAnimationFrame(()=>{chartRequest=0;paintChart();});
+}
+function paintChart(){
+  const dpr=devicePixelRatio,W=canvas.width,H=canvas.height;
+  ctx.clearRect(0,0,W,H);ctx.fillStyle=CSSV('--card');ctx.fillRect(0,0,W,H);
+  chartGeometry=null;overlayCtx.clearRect(0,0,W,H);chartTip.hidden=true;
+  const all=chartStore.rows(chartState.axis),bounds=chartBounds(all),columns=visibleChartColumns();
+  const indices=[];all.forEach((row,i)=>{if(chartX(row)>=bounds.min&&chartX(row)<=bounds.max)indices.push(i);});
+  const rows=indices.map(i=>all[i]);
+  const context=chartNode('chart-history-note');
+  const actual=chartStore.records.length>0,axis=chartState.axis==='time'?'TIME':actual?'ITER':'RECORD';
+  const source=chartStore.source==='checkpoint'?'检查点历史＋已观测实时记录':'已载入记录';
+  context.textContent=axis;context.title=source+' · '+rows.length.toLocaleString()+' 点；缺失的历史时间不作推算';
+  chartNode('chart-clipped').hidden=true;
+  if(!rows.length||!columns.length){
+    ctx.fillStyle=CSSV('--ink-2');ctx.font=_fpx('--fs-1')+'px '+CSSV('--font');
+    ctx.fillText(!columns.length&&lossNames.length?'点击图例显示曲线':all.length?'此区间已不在已载入记录中，请返回最新':'暂无损失数据',16*dpr,32*dpr);
+    canvas.setAttribute('aria-label','损失趋势，暂无可显示数据');return;
+  }
+  const hidden=new Set();lossNames.forEach((_,i)=>{if(!columns.includes(i))hidden.add(i);});
+  const domain=lossDomain(rows.map(row=>row.loss),hidden);
+  const y=chartState.locked||LossChartData.niceScale(domain.min,domain.max,Math.max(2,Math.min(4,Math.floor(H/dpr/52))));
+  const PAD={l:64*dpr,r:16*dpr,t:14*dpr,b:30*dpr},cW=W-PAD.l-PAD.r,cH=H-PAD.t-PAD.b;
+  if(cW<=0||cH<=0)return;
+  const min=bounds.min,max=bounds.max>min?bounds.max:min+1;
+  const X=x=>PAD.l+(x-min)/(max-min)*cW,Y=v=>PAD.t+(1-(v-y.min)/(y.max-y.min))*cH;
+  ctx.font=_fpx('--fs-dense')+'px '+CSSV('--font-num');ctx.textBaseline='middle';
+  y.ticks.forEach(value=>{
+    ctx.strokeStyle=CSSV('--hairline');ctx.lineWidth=dpr*.7;ctx.beginPath();ctx.moveTo(PAD.l,Y(value));ctx.lineTo(PAD.l+cW,Y(value));ctx.stroke();
+    ctx.fillStyle=CSSV('--ink-2');ctx.textAlign='right';ctx.fillText(LossChartData.tickLabel(value,y.step),PAD.l-10*dpr,Y(value));
+  });
+  const tickCount=Math.max(2,Math.min(4,Math.floor(cW/dpr/135)));
+  let xticks=chartState.axis==='time'?Array.from({length:tickCount+1},(_,i)=>min+(max-min)*i/tickCount):LossChartData.niceScale(min,max,tickCount).ticks.filter(value=>value>=min&&value<=max&&Number.isInteger(value));
+  if(chartState.axis!=='time'&&xticks.length<2)xticks=Array.from(new Set([Math.ceil(min),Math.floor(max)])).filter(value=>value>=min&&value<=max);
+  ctx.textAlign='center';ctx.textBaseline='bottom';
+  xticks.forEach(value=>{
+    const label=chartState.axis==='time'?new Date(value*1000).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit',...(max-min<180?{second:'2-digit'}:{})}):Math.round(value).toLocaleString('en-US');
+    ctx.textAlign=X(value)>W-50*dpr?'right':X(value)<PAD.l+25*dpr?'left':'center';
+    ctx.fillText(label,X(value),H-5*dpr);
+  });
+  const averages={};
+  ctx.save();ctx.beginPath();ctx.rect(PAD.l,PAD.t,cW,cH);ctx.clip();
+  columns.forEach(column=>{
+    const fullValues=LossChartData.ema(all,column,chartState.span),values=indices.map(i=>fullValues[i]);averages[column]=values;
+    const segments=LossChartData.aggregate(rows,values,column,chartX,min,max,Math.max(2,Math.floor(cW/dpr/2)),chartState.span>0);
+    segments.forEach(points=>{
+      if(chartState.span&&chartState.band){
+        ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(X(p.x),Y(p.max)):ctx.moveTo(X(p.x),Y(p.max)));
+        points.slice().reverse().forEach(p=>ctx.lineTo(X(p.x),Y(p.min)));ctx.closePath();ctx.fillStyle=chartColor(column);ctx.globalAlpha=.055;ctx.fill();
+      }
+      ctx.beginPath();ctx.setLineDash(column%2?[5*dpr,3*dpr]:[]);ctx.strokeStyle=chartColor(column);ctx.lineWidth=1.7*dpr;ctx.globalAlpha=column===1?.78:1;ctx.lineJoin='round';ctx.lineCap='round';
+      points.forEach((p,i)=>i?ctx.lineTo(X(p.x),Y(p.value)):ctx.moveTo(X(p.x),Y(p.value)));ctx.stroke();
+      if(points.length===1){ctx.beginPath();ctx.arc(X(points[0].x),Y(points[0].value),2*dpr,0,Math.PI*2);ctx.fillStyle=chartColor(column);ctx.fill();}
+    });
+  });
+  ctx.setLineDash([2*dpr,4*dpr]);ctx.strokeStyle=CSSV('--hairline-strong');ctx.globalAlpha=.65;ctx.lineWidth=dpr;
+  const events=chartStore.events.filter(event=>{const x=chartState.axis==='time'?event.ts:event.step;return Number.isFinite(x)&&x>=min&&x<=max;}).slice(-12);
+  events.forEach(event=>{const x=chartState.axis==='time'?event.ts:event.step;ctx.beginPath();ctx.moveTo(X(x),PAD.t);ctx.lineTo(X(x),PAD.t+cH);ctx.stroke();});
+  ctx.restore();ctx.globalAlpha=1;ctx.setLineDash([]);
+  const clipped=!!chartState.locked&&rows.some(row=>columns.some(i=>Number.isFinite(row.loss[i])&&(row.loss[i]<y.min||row.loss[i]>y.max)));
+  chartNode('chart-clipped').hidden=!clipped;
+  chartGeometry={rows,columns,averages,min,max,y,PAD,cW,cH,X,Y,events};
+  const axisLabel=value=>chartState.axis==='time'?new Date(value*1000).toLocaleString():Math.round(value).toLocaleString();
+  canvas.setAttribute('aria-label','损失趋势，'+axis+' '+axisLabel(min)+' 至 '+axisLabel(max)+'，'+rows.length+' 个记录点。左右方向键读数，拖动框选放大，Shift 拖动平移，双击复位。');
+  paintChartOverlay();
+}
+function paintChartOverlay(){
+  const g=chartGeometry,dpr=devicePixelRatio;overlayCtx.clearRect(0,0,chartOverlay.width,chartOverlay.height);chartTip.hidden=true;
+  if(!g)return;
+  const c=overlayCtx;
+  if(chartState.drag&&!chartState.drag.pan){
+    const a=chartState.drag.start,b=chartState.drag.end;c.globalAlpha=.12;c.fillStyle=CSSV('--accent');c.fillRect(Math.min(a,b),g.PAD.t,Math.abs(a-b),g.cH);c.globalAlpha=1;
+  }
+  if(chartState.hover===null)return;
+  const index=LossChartData.nearest(g.rows,chartState.hover,chartX),row=g.rows[index];if(!row)return;
+  const x=g.X(chartX(row));
+  const active=g.columns.filter(i=>Number.isFinite(g.averages[i][index])).sort((a,b)=>Math.abs(g.Y(g.averages[a][index])-(chartState.hoverY??g.Y(g.averages[a][index])))-Math.abs(g.Y(g.averages[b][index])-(chartState.hoverY??g.Y(g.averages[b][index]))))[0];
+  c.strokeStyle=CSSV('--ink-3');c.lineWidth=dpr;c.setLineDash([3*dpr,3*dpr]);c.beginPath();c.moveTo(x,g.PAD.t);c.lineTo(x,g.PAD.t+g.cH);c.stroke();c.setLineDash([]);
+  if(active!==undefined){const y=g.Y(g.averages[active][index]);if(y>=g.PAD.t&&y<=g.PAD.t+g.cH){c.setLineDash([3*dpr,3*dpr]);c.beginPath();c.moveTo(g.PAD.l,y);c.lineTo(g.PAD.l+g.cW,y);c.stroke();c.setLineDash([]);}}
+  g.columns.forEach(column=>{const value=g.averages[column][index];if(value===null)return;c.fillStyle=chartColor(column);c.beginPath();c.arc(x,g.Y(value),3*dpr,0,Math.PI*2);c.fill();});
+  chartTip.replaceChildren();const heading=document.createElement('div');heading.className='chart-tip-title';
+  heading.textContent=(chartStore.records.length?'ITER ':'RECORD ')+row.step.toLocaleString('en-US');chartTip.append(heading);
+  if(row.ts!==null){const time=document.createElement('div');time.className='chart-tip-time';time.textContent=new Date(row.ts*1000).toLocaleString();chartTip.append(time);}
+  const table=document.createElement('table'),head=document.createElement('tr');
+  for(const text of ['', 'RAW',...(chartState.span?['EMA '+chartState.span]:[])]){const th=document.createElement('th');th.textContent=text;head.append(th);}table.append(head);
+  g.columns.forEach(column=>{
+    const tr=document.createElement('tr'),name=document.createElement('th');name.textContent=chartName(column);name.style.color=chartColor(column);tr.append(name);
+    if(column===active)tr.className='is-nearest';
+    const values=[row.loss[column],...(chartState.span?[g.averages[column][index]]:[])];
+    values.forEach(value=>{const td=document.createElement('td');td.textContent=typeof value==='number'&&Number.isFinite(value)?value.toFixed(4):'';tr.append(td);});table.append(tr);
+  });chartTip.append(table);
+  const event=g.events.find(event=>Math.abs(g.X(chartState.axis==='time'?event.ts:event.step)-x)<6*dpr);
+  if(event){const note=document.createElement('div');note.className='chart-tip-time';const fmt=value=>Number.isFinite(value)?value.toFixed(4):'—';note.textContent='模型保存 #'+event.step.toLocaleString()+' · 区间均值 SRC '+fmt(event.src)+' / DST '+fmt(event.dst)+(Number.isFinite(event.lr)?' · LR '+event.lr.toExponential(2):'');chartTip.append(note);}
+  chartTip.hidden=false;
+  const width=canvas.width/dpr,tipWidth=chartTip.offsetWidth;
+  chartTip.style.left=Math.max(6,Math.min(width-tipWidth-6,x/dpr+(x/dpr>width*.55?-tipWidth-12:12)))+'px';chartTip.style.top='8px';
+}
+function pointerPlotX(event){const rect=canvas.getBoundingClientRect();return Math.max(chartGeometry.PAD.l,Math.min(chartGeometry.PAD.l+chartGeometry.cW,(event.clientX-rect.left)*devicePixelRatio));}
+function valueAtPixel(x){const g=chartGeometry;return g.min+(x-g.PAD.l)/g.cW*(g.max-g.min);}
+canvas.addEventListener('pointerdown',event=>{
+  if(!chartGeometry||event.button!==0)return;
+  const rect=canvas.getBoundingClientRect(),y=(event.clientY-rect.top)*devicePixelRatio;
+  if(y<chartGeometry.PAD.t||y>chartGeometry.PAD.t+chartGeometry.cH)return;
+  const x=pointerPlotX(event);chartState.drag={start:x,end:x,pan:event.shiftKey,bounds:{min:chartGeometry.min,max:chartGeometry.max}};
+  canvas.setPointerCapture(event.pointerId);canvas.focus({preventScroll:true});
+});
+canvas.addEventListener('pointermove',event=>{
+  if(!chartGeometry)return;const x=pointerPlotX(event);
+  const rect=canvas.getBoundingClientRect();chartState.hoverY=(event.clientY-rect.top)*devicePixelRatio;
+  if(!chartState.drag&&(chartState.hoverY<chartGeometry.PAD.t||chartState.hoverY>chartGeometry.PAD.t+chartGeometry.cH)){chartState.hover=null;paintChartOverlay();return;}
+  if(chartState.drag){
+    const drag=chartState.drag;drag.end=x;
+    if(drag.pan){const dx=(x-drag.start)/chartGeometry.cW*(drag.bounds.max-drag.bounds.min);chartState.bounds={min:drag.bounds.min-dx,max:drag.bounds.max-dx};updateChartRangeControls();drawChart();}
+  }
+  chartState.hover=valueAtPixel(x);paintChartOverlay();
+});
+function endChartDrag(event,cancel){
+  const drag=chartState.drag;if(!drag)return;chartState.drag=null;
+  if(!cancel&&!drag.pan&&Math.abs(drag.end-drag.start)>8*devicePixelRatio){chartState.bounds={min:valueAtPixel(Math.min(drag.start,drag.end)),max:valueAtPixel(Math.max(drag.start,drag.end))};chartState.hover=null;updateChartRangeControls();drawChart();}
+  else paintChartOverlay();
+  if(canvas.hasPointerCapture(event.pointerId))canvas.releasePointerCapture(event.pointerId);
+}
+canvas.addEventListener('pointerup',event=>endChartDrag(event,false));canvas.addEventListener('pointercancel',event=>endChartDrag(event,true));
+canvas.addEventListener('pointerleave',()=>{if(!chartState.drag){chartState.hover=null;paintChartOverlay();}});
+canvas.addEventListener('dblclick',()=>setChartRange('all'));
+canvas.addEventListener('keydown',event=>{
+  const g=chartGeometry;if(!g)return;
+  if(event.key==='ArrowLeft'||event.key==='ArrowRight'){
+    event.preventDefault();const current=chartState.hover===null?g.rows.length-1:LossChartData.nearest(g.rows,chartState.hover,chartX);
+    const index=Math.max(0,Math.min(g.rows.length-1,current+(event.key==='ArrowLeft'?-1:1)));chartState.hover=chartX(g.rows[index]);paintChartOverlay();
+  }else if(event.key==='Home'){event.preventDefault();setChartRange('all');}
+});
+document.querySelectorAll('[data-chart-range]').forEach(button=>button.addEventListener('click',()=>setChartRange(button.dataset.chartRange)));
+chartNode('chart-latest').onclick=()=>setChartRange('1000');
+chartNode('chart-smoothing').onchange=event=>{chartState.span=Number(event.target.value);chartNode('chart-band').disabled=!chartState.span;drawChart();};
+chartNode('chart-band').onchange=event=>{chartState.band=event.target.checked;drawChart();};
+chartNode('chart-axis').onchange=event=>{chartState.axis=event.target.value;chartState.bounds=null;chartState.hover=null;updateChartRangeControls();drawChart();};
+chartNode('chart-metric').onchange=event=>{chartState.metric=event.target.value;chartState.locked=null;renderLossLegend();updateChartRangeControls();drawChart();};
+function unlockChartY(){chartState.locked=null;updateChartRangeControls();drawChart();}
+chartNode('chart-y-lock').onclick=()=>{chartState.locked=chartState.locked?null:chartGeometry?{...chartGeometry.y}:null;updateChartRangeControls();drawChart();};
+chartNode('chart-clipped').onclick=unlockChartY;
+const chartSettings=chartNode('chart-settings'),chartOptions=chartNode('chart-options');
+function closeChartSettings(){chartSettings.hidden=true;chartOptions.setAttribute('aria-expanded','false');}
+chartOptions.onclick=()=>{
+  if(!chartSettings.hidden){closeChartSettings();return;}
+  const rect=chartOptions.getBoundingClientRect();chartSettings.hidden=false;
+  chartSettings.style.left=Math.max(8,Math.min(innerWidth-chartSettings.offsetWidth-8,rect.right-chartSettings.offsetWidth))+'px';
+  chartSettings.style.top=Math.min(innerHeight-chartSettings.offsetHeight-8,rect.bottom+8)+'px';chartOptions.setAttribute('aria-expanded','true');chartNode('chart-smoothing').focus();
+};
+document.addEventListener('pointerdown',event=>{if(!chartSettings.contains(event.target)&&!chartOptions.contains(event.target))closeChartSettings();});
+function toggleChartExpanded(){
+  chartState.expanded=!chartState.expanded;document.body.classList.toggle('chart-expanded',chartState.expanded);
+  chartNode('chart-expand').setAttribute('aria-pressed',String(chartState.expanded));chartNode('chart-expand').textContent=chartState.expanded?'还原图表':'放大图表';
+  chartNode('chart-backdrop').hidden=!chartState.expanded;closeChartSettings();requestAnimationFrame(resizeCanvas);
+  chartNode('chart-restore').hidden=!chartState.expanded;
+  if(!chartState.expanded&&typeof fitPreview==='function')fitPreview();canvas.focus({preventScroll:true});
+}
+chartNode('chart-expand').onclick=toggleChartExpanded;chartNode('chart-backdrop').onclick=toggleChartExpanded;
+chartNode('chart-restore').onclick=toggleChartExpanded;
+document.addEventListener('keydown',event=>{if(event.key==='Escape'){if(!chartSettings.hidden){closeChartSettings();chartOptions.focus();}else if(chartState.expanded)toggleChartExpanded();else{chartState.hover=null;paintChartOverlay();}}});
+window.addEventListener('resize',()=>{closeChartSettings();resizeCanvas();});
+new ResizeObserver(resizeCanvas).observe(chartNode('chart-wrap'));
+window.addEventListener('load',resizeCanvas);resizeCanvas();
+
+</script>
+<!-- monitor:chart:end -->
+<script>
+var GALLERY_BASE = 'http://127.0.0.1:8104';
+(function () {
+  if (!window.AppShell) return;
+  AppShell.mount({
+    active: 'trainer',
+    mode: 'push',
+    monitorBase: '',
+    galleryBase: GALLERY_BASE,
+    buttonHost: 'header',
+    title: '看板'
+  });
+  // src / dst 目录信息 + 各界面实际地址都由本进程后端给（/app-shell.json），
+  // 端口不写死：后端读端口登记表，谁被分到哪个端口都能跳对。
+  fetch('/app-shell.json').then(function (r) { return r.json(); }).then(function (d) {
+    d = d || {};
+    if (d.links) {
+      AppShell.setLinks(d.links);
+      if (d.links.gallery) GALLERY_BASE = d.links.gallery.replace(/\/+$/, '');
+    }
+    var roots = {};
+    ['src', 'dst'].forEach(function (k) {
+      if (d[k] && d[k].path) {
+        roots[k] = {
+          label: d[k].label,
+          count: d[k].count,
+          href: GALLERY_BASE + '/?root=' + encodeURIComponent(d[k].path)
+        };
+      }
+    });
+    AppShell.setRoots(roots);
+  }).catch(function () {});
+})();
+
+var _bootPreviewDone = false, _bootPreviewTimer = null;
+function queueInitialPreview() {
+  if (_bootPreviewDone || _bootPreviewTimer !== null || !monitorRuntime.capabilities.preview) return;
+  _bootPreviewTimer=setTimeout(function(){
+    _bootPreviewTimer=null;
+    _bootPreviewDone=true;
+    // 刷新页面时缓存里已经有图：这次只是补一批新的，别让按钮再转一圈
+    if (!_batchGroups.length && !_previewPending) requestPreview(false);
+    else if (!_previewPending) requestPreview(true);
+  },600);
+}
+function handleData(d) {
+  if (d && Number.isFinite(d.iter)) { noteIterTick(d.iter); queueInitialPreview(); }
+  document.getElementById('s-iter').textContent = (Number.isFinite(d.iter) ? d.iter.toLocaleString() : '—');
+  document.getElementById('s-speed').textContent = d.speed > 0 ? d.speed.toFixed(2) + ' IT/S' : '—';
+  // 共享侧边栏的头部信息（迭代 / 速度）
+  if (window.AppShell) {
+    AppShell.setInfo('Iter <span>' + (Number.isFinite(d.iter) ? d.iter.toLocaleString() : '—') + '</span> &middot; <span>' +
+      (d.speed > 0 ? d.speed.toFixed(2) + ' it/s' : '—') + '</span>');
+  }
+  if (d.loss && d.loss.length) appendChartRecord(d);
+}
+
+async function loadLossHistory() { await loadChartHistory(); }
+
+let _previewPending = false;
+let _previewLabels = null;
+// 预览按「批次」分组：_batchGroups[b] = [{name,data}, ...] 是该批次里的各个视图
+// 导航坐标 = (_curBatch, _curIndex)：←→ 换批次，↑↓ 换批次内的视图
+let _batchGroups = [];
+let _curBatch = 0;
+let _curIndex = 0;
+var MAX_BATCHES = 4;
+
+function _renderPreviewTabs() {
+  var select=document.getElementById('preview-view'),group=_batchGroups[_curBatch]||[];
+  var names=group.map(view=>view.name),signature=JSON.stringify(names);
+  if(select.dataset.names!==signature){
+    select.replaceChildren();
+    names.forEach(function(name,index){var option=document.createElement('option');option.value=index;option.textContent=name;select.appendChild(option);});
+    select.dataset.names=signature;
+  }
+  select.value=String(_curIndex);select.disabled=!group.length;
+  select.parentElement.title=(names[_curIndex]||'预览类型')+' · ↑↓ 切换';
+  // 批次按钮只显示 ←→ 箭头（不再显示 n/n），第几批放在下拉项和 tooltip 里
+  var batches=document.getElementById('preview-batch');
+  if(batches.dataset.total!==String(_batchGroups.length)){
+    batches.replaceChildren();
+    _batchGroups.forEach(function(_,index){var option=document.createElement('option');option.value=index;option.textContent='第 '+(index+1)+' 批';batches.appendChild(option);});
+    batches.dataset.total=String(_batchGroups.length);
+  }
+  batches.value=String(_curBatch);batches.disabled=_batchGroups.length<2;
+  batches.parentElement.title='第 '+(_curBatch+1)+' 批 · 共 '+_batchGroups.length+' 批 · ←→ 切换';
+}
+function switchPreviewBatch(direction){
+  var next=_curBatch+direction;
+  if(next<0||next>=_batchGroups.length)return;
+  var current=(_batchGroups[_curBatch]||[])[_curIndex];
+  var index=current?_batchGroups[next].findIndex(view=>view.name===current.name):0;
+  switchView(next,index<0?0:index);
+}
+var _imageSwitchTicket=0;
+// 键盘：↑↓ 在同一批次内换视图，←→ 换批次（输入框内不拦截）
+document.addEventListener('keydown', function (e) {
+  if (!_batchGroups.length) return;
+  var t = e.target;
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT')) return;
+  var g = _batchGroups[_curBatch] || [];
+  if (e.key === 'ArrowUp' && _curIndex > 0) {
+    switchView(_curBatch, _curIndex - 1); e.preventDefault();
+  } else if (e.key === 'ArrowDown' && _curIndex < g.length - 1) {
+    switchView(_curBatch, _curIndex + 1); e.preventDefault();
+  } else if (e.key === 'ArrowLeft' && _curBatch > 0) {
+    switchView(_curBatch - 1, _curIndex); e.preventDefault();
+  } else if (e.key === 'ArrowRight' && _curBatch < _batchGroups.length - 1) {
+    switchView(_curBatch + 1, _curIndex); e.preventDefault();
+  }
+});
+
+// 坐标切换：批次 b 内的第 i 个视图
+function switchView(b, i) {
+  var group=_batchGroups[b]||[];
+  if(i==null||i<0||i>=group.length)i=0;
+  if(!group[i])return;
+  var ticket=++_imageSwitchTicket,decoded=new Image();
+  decoded.onload=function(){
+    if(ticket!==_imageSwitchTicket||_batchGroups[b]!==group)return;
+    _curBatch=b;_curIndex=i;_previewLabels=group.labels||null;
+    _selUnits.clear();_lastCell=null;_hoverRow=-1;_hoverGroup=null;
+    var image=document.getElementById('preview-img');
+    image.onload=function(){fitPreview();renderLabels();};
+    image.style.display='block';image.alt=group[i].name+' · 第 '+(b+1)+' 批';image.src=decoded.src;
+    document.getElementById('preview-hit').inert=false;
+    _lumSrc=null;_renderPreviewTabs();setPreviewLoading(false);fitPreview();renderLabels();
+  };
+  decoded.onerror=function(){if(ticket===_imageSwitchTicket){document.getElementById('preview-hit').inert=false;setPreviewLoading(false,'预览图片解码失败，请重试');}};
+  decoded.src='data:image/jpeg;base64,'+group[i].data;
+}
+
+let _labelRects = [];
+
+// —— 背景自适应文字颜色 ——
+// 预览图是 data: URL，canvas 不会被污染，可以离屏读像素：
+// 每个标签按自己脚下那块区域的平均亮度决定用白字还是黑字（深背景→白字，浅背景→黑字）。
+var _lumCanvas = null, _lumCtx = null, _lumData = null, _lumSrc = null;
+
+function _buildLumMap(img) {
+  try {
+    if (!_lumCanvas) {
+      _lumCanvas = document.createElement('canvas');
+      _lumCtx = _lumCanvas.getContext('2d', { willReadFrequently: true });
+    }
+    if (_lumSrc === img && _lumData) return;
+    _lumCanvas.width = img.naturalWidth;
+    _lumCanvas.height = img.naturalHeight;
+    _lumCtx.drawImage(img, 0, 0);
+    _lumData = _lumCtx.getImageData(0, 0, _lumCanvas.width, _lumCanvas.height);
+    _lumSrc = img;
+  } catch (e) { _lumData = null; _lumSrc = null; }
+}
+
+// 图像坐标 (x0,y0,w,h) 区域的平均亮度（Rec.709 加权，0-255）；读不到返回 null
+function _regionLum(x0, y0, w, h) {
+  if (!_lumData) return null;
+  x0 = Math.max(0, Math.floor(x0)); y0 = Math.max(0, Math.floor(y0));
+  var x1 = Math.min(_lumCanvas.width - 1, Math.floor(x0 + w));
+  var y1 = Math.min(_lumCanvas.height - 1, Math.floor(y0 + h));
+  if (x1 <= x0 || y1 <= y0) return null;
+  var d = _lumData.data, sum = 0, n = 0;
+  var stepX = Math.max(1, ((x1 - x0) / 48) | 0);
+  var stepY = Math.max(1, ((y1 - y0) / 16) | 0);
+  for (var y = y0; y <= y1; y += stepY) {
+    for (var x = x0; x <= x1; x += stepX) {
+      var i = (y * _lumCanvas.width + x) * 4;
+      sum += 0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2];
+      n++;
+    }
+  }
+  return n ? sum / n : null;
+}
+
+// 预览图上只显示文件名；完整路径留给右键菜单（/reveal-path 定位）
+function _shortName(p) {
+  if (!p) return '';
+  var s = String(p);
+  var sep = Math.max(s.lastIndexOf('/'), s.lastIndexOf(String.fromCharCode(92)));
+  if (sep >= 0) s = s.substring(sep + 1);
+  return s.length > 26 ? s.substring(0, 25) + '…' : s;
+}
+
+function renderLabels() {
+  const img = document.getElementById('preview-img');
+  const container = document.getElementById('preview-labels');
+  container.innerHTML = '';
+  _labelRects = [];
+  if (!_previewLabels) return;
+  var tabName = ((_batchGroups[_curBatch] || [])[_curIndex] || {}).name || '';
+  var isMorph = tabName.indexOf('morph') !== -1;
+  const iw = img.naturalWidth, ih = img.naturalHeight;
+  if (!iw || !ih) return;
+  var nCols = isMorph ? 3 : (_previewLabels.n_cols || 5);
+  var nRows = _previewLabels.n_samples || Math.round(ih / (iw / nCols));
+  if (!nRows || nRows <= 0) return;
+  if (isMorph) nRows = nRows * 2;
+  const pw = container.offsetWidth, ph = container.offsetHeight;
+  const cellW = iw / nCols, cellH = ih / nRows;
+  const sx = pw / iw, sy = ph / ih;
+  const srcF = _previewLabels.src_fnames || [];
+  const dstF = _previewLabels.dst_fnames || [];
+  const _colSpec = (_previewLabels.col_spec && _previewLabels.col_spec.length === nCols)
+    ? _previewLabels.col_spec : null;
+  // 调色列的实际算法名（rct / mt / sot / lut / ...），标签上如实显示
+  const _gradeName = _previewLabels.grade_name || '';
+  const sLoss = _previewLabels.src_loss;
+  const dLoss = _previewLabels.dst_loss;
+  const sLossVec = _previewLabels.src_loss_vec || null;
+  const dLossVec = _previewLabels.dst_loss_vec || null;
+  const pad = Math.max(4, cellW / 50);
+  const fs = Math.max(10, cellW / 22);
+  _buildLumMap(img);
+  if (_lumCtx) _lumCtx.font = '600 ' + fs + 'px -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif';
+  const baseStyle = 'position:absolute;font-size:' + (fs * sx) + 'px;'
+    + 'font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",sans-serif;'
+    + 'font-weight:600;letter-spacing:-0.2px;font-variant-numeric:tabular-nums;'
+    + '-webkit-font-smoothing:antialiased;white-space:nowrap;pointer-events:none;line-height:1;bottom:auto;';
+
+  function fmtLoss(v) {
+    return (v !== undefined && v !== 0) ? v.toFixed(4) : '';
+  }
+
+  for (let r = 0; r < nRows; r++) {
+    var rowLabel;
+    if (isMorph) {
+      var sampleIdx = Math.floor(r / 2);
+      var rowInSample = r % 2;
+      var dRaw = sampleIdx < dstF.length ? dstF[sampleIdx] : '';
+      rowLabel = function(col) {
+        if (col === 0) return _shortName(dRaw);
+        if (rowInSample === 0) return 'morph ' + [25, 50][col - 1];
+        return 'morph ' + [65, 75, 100][col - 1];
+      };
+    } else {
+      var sRaw = r < srcF.length ? srcF[r] : '';
+      var dRaw = r < dstF.length ? dstF[r] : '';
+      var rowIdx = r;
+      if (nCols === 9) {
+        rowLabel = function(col) {
+          if (col === 0) return _shortName(sRaw);
+          if (col === 1) return fmtLoss(sLossVec && sLossVec.length ? sLossVec[rowIdx] : sLoss);
+          if (col === 2) return 'pred';
+          return '';
+        };
+      } else {
+        rowLabel = function(col) {
+          // 模型可自报列规格（随机偏色开启时会多出 cast / rct 两组列）
+          if (_colSpec) {
+            const t = _colSpec[col];
+            if (t === 'src') return _shortName(sRaw);
+            if (t === 'dst') return _shortName(dRaw);
+            if (t === 'src_loss') return fmtLoss(sLossVec && sLossVec.length ? sLossVec[rowIdx] : sLoss);
+            if (t === 'dst_loss') return fmtLoss(dLossVec && dLossVec.length ? dLossVec[rowIdx] : dLoss);
+            if (t === 'pred') return 'pred';
+            if (t === 'cast') return 'cast';
+            if (t === 'grade') return (_gradeName || 'rct') + ' pred';
+            return '';
+          }
+          switch (col) {
+            case 0: return _shortName(sRaw);
+            case 1: return fmtLoss(sLossVec && sLossVec.length ? sLossVec[rowIdx] : sLoss);
+            case 2: return _shortName(dRaw);
+            case 3: return fmtLoss(dLossVec && dLossVec.length ? dLossVec[rowIdx] : dLoss);
+            case 4: return 'pred';
+          }
+          return '';
+        };
+      }
+    }
+
+    const cellTop = (r * cellH + cellH - pad) * sy;
+    for (var col = 0; col < nCols; col++) {
+      var txt = rowLabel(col);
+      if (!txt) continue;
+      // 标签在图像坐标系里的占位，用来采样它背后那块背景的亮度
+      var bx = col * cellW + pad;
+      var by = (r * cellH + cellH - pad) - fs;
+      var bw = _lumCtx ? _lumCtx.measureText(txt).width : txt.length * fs * 0.6;
+      var lum = _regionLum(bx - 2, by - 2, bw + 4, fs + 4);
+      var lightBg = lum !== null && lum > 132;   // 与 faceid_browser 的 WCAG 择色阈值对齐
+      var el = document.createElement('span');
+      el.textContent = txt;
+      el.style.cssText = baseStyle
+        + ';left:' + ((col * cellW + pad) * sx) + 'px;top:' + (cellTop - fs * sx) + 'px;'
+        + (lightBg
+          ? 'color:var(--page);text-shadow:0 -0.5px 0.5px var(--ink),0 1px 1px var(--ink-2),0 1px 2px var(--act-soft)'
+          : 'color:var(--ink);text-shadow:0 -0.5px 0.5px var(--act-soft),0 1px 1px var(--shadow-float),0 1px 2px var(--hairline)');
+      container.appendChild(el);
+      _labelRects.push(el);
+    }
+  }
+  buildHitGrid(nCols, nRows, isMorph);
+  drawPreviewLandmarks(nCols, nRows, srcF, dstF, _colSpec);
+}
+
+// ── 标记点叠层：只画点，不动图片，不影响 loss 标签 ──
+var _lmOn = false;
+var _lmCache = new Map();      // path -> {pts,w,h} | null
+
+function toggleLandmarks() {
+  _lmOn = !_lmOn;
+  var btn = document.getElementById('btn-landmarks');
+  if (btn) btn.setAttribute('aria-pressed', _lmOn ? 'true' : 'false');
+  var cv = document.getElementById('preview-lm');
+  if (cv) cv.classList.toggle('on', _lmOn);
+  if (!_lmOn) {
+    if (cv) { var c = cv.getContext('2d'); c && c.clearRect(0, 0, cv.width, cv.height); }
+    return;
+  }
+  renderLabels();
+}
+
+async function _fetchLandmarks(path) {
+  if (_lmCache.has(path)) return _lmCache.get(path);
+  try {
+    var r = await fetch('/api/preview-landmarks?f=' + encodeURIComponent(path));
+    var d = await r.json();
+    var v = (d && d.ok && d.landmarks && d.landmarks.length) ? { pts: d.landmarks, w: d.w, h: d.h } : null;
+    _lmCache.set(path, v);
+    return v;
+  } catch (e) {
+    _lmCache.set(path, null);
+    return null;
+  }
+}
+
+async function drawPreviewLandmarks(nCols, nRows, srcF, dstF, colSpec) {
+  var cv = document.getElementById('preview-lm');
+  if (!cv) return;
+  var ctx0 = cv.getContext('2d');
+  if (!ctx0) return;
+  if (!_lmOn) { ctx0.clearRect(0, 0, cv.width, cv.height); return; }
+  var img = document.getElementById('preview-img');
+  if (!img || !img.naturalWidth) return;
+  var drawTicket=_imageSwitchTicket,drawLabels=_previewLabels;
+
+  // 画布与图片同尺寸，坐标天然对齐；只在每个格子的原图列上落点
+  var pw = img.clientWidth, ph = img.clientHeight;
+  if (!pw || !ph) return;
+  cv.width = pw; cv.height = ph;
+  ctx0.clearRect(0, 0, pw, ph);
+
+  var spec = (colSpec && colSpec.length === nCols) ? colSpec : null;
+  var cellW = pw / nCols, cellH = ph / nRows;
+  var dotR = Math.max(1.2, Math.min(3.2, cellW / 90));
+
+  // 收集所有需要画点的 (col,row,path)，先并发取坐标。
+  // JPG 走 FAN onnx 推理，单张 100-600ms，串行会明显卡顿。
+  var jobs = [];
+  for (var c = 0; c < nCols; c++) {
+    var kind = spec ? spec[c] : null;
+    if (kind !== 'src' && kind !== 'dst') continue;
+    var arr = (kind === 'src') ? (srcF || []) : (dstF || []);
+    for (var r = 0; r < nRows; r++) {
+      var p = arr[r];
+      if (p) jobs.push({ col: c, row: r, path: String(p) });
+    }
+  }
+  if (!jobs.length) return;
+  var uniq = [];
+  for (var k = 0; k < jobs.length; k++) {
+    if (uniq.indexOf(jobs[k].path) < 0) uniq.push(jobs[k].path);
+  }
+  await Promise.all(uniq.map(function (u) { return _fetchLandmarks(u); }));
+
+  if(!_lmOn||drawTicket!==_imageSwitchTicket||drawLabels!==_previewLabels)return;
+  // 同一张图可能占多列（原图与带 loss 的图），各自的像素尺寸一致
+  for (var j = 0; j < jobs.length; j++) {
+    var it = jobs[j];
+    var lm = _lmCache.get(it.path);
+    if (!lm || !lm.w || !lm.h) continue;
+    var sc = Math.min(cellW / lm.w, cellH / lm.h);
+    var drawW = lm.w * sc, drawH = lm.h * sc;
+    var ox = it.col * cellW + (cellW - drawW) / 2;
+    var oy = it.row * cellH + (cellH - drawH) / 2;
+    ctx0.fillStyle = CSSV('--error');
+    for (var i = 0; i < lm.pts.length; i++) {
+      var pt = lm.pts[i];
+      ctx0.beginPath();
+      ctx0.arc(ox + pt[0] * sc, oy + pt[1] * sc, dotR, 0, 6.2832);
+      ctx0.fill();
+    }
+  }
+}
+
+// ── 预览单击选中 + 标记（2026-10-18）──
+var _selUnits = new Set();     // 选中的组，键是 "行:组"（src / dst / out）
+var _lastCell = null;          // Shift 范围选的锚点 {row, group}
+var _hoverRow = -1;            // 悬停所在行
+var _hoverGroup = null;        // 悬停所在组（src / dst / out）
+var _curRows = 0;
+var _trashedPaths = new Set(); // 已移入回收站的文件
+var _cellMeta = [];            // [{row,col,el}] 每格一个，按行分组
+var _curCols = 5;              // 当前预览的列数
+
+// 提示条落在预览图的中轴上。预览图居中在"卡片减去工具栏让位"的那块地方，
+// 它的中轴比卡片中轴偏左半个工具栏，所以有图就对齐图，没图才退回卡片。
+function _anchorToast(t) {
+  var card = document.querySelector('.card--preview');
+  var img = document.getElementById('preview-img');
+  var shown = img && img.style.display !== 'none';
+  var rect = shown ? img.getBoundingClientRect() : null;
+  if (!rect || rect.width < 1 || rect.height < 1) rect = card ? card.getBoundingClientRect() : null;
+  if (!rect || rect.width < 1 || rect.height < 1) { t.style.left = ''; t.style.bottom = ''; return; }
+  var edge = card ? card.getBoundingClientRect() : rect;
+  if (!edge || edge.height < 1) edge = rect;
+  t.style.left = Math.round(rect.left + rect.width / 2) + 'px';
+  t.style.bottom = Math.round(Math.max(0, innerHeight - edge.bottom) + 12) + 'px';
+}
+
+function pvToast(msg, bad) {
+  var t = document.createElement('div');
+  t.textContent = msg;
+  t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:28px;z-index:100000;'
+    + 'padding:8px 14px;border-radius:var(--r-2);font-size:var(--fs-1);line-height:1.4;font-family:var(--font);color:var(--ink);pointer-events:none;max-width:80vw;'
+    + 'background:' + (bad ? 'var(--error)' : 'var(--card)')
+    + ';box-shadow:0 6px 20px var(--shadow-toast);transition:opacity .25s;';
+  document.body.appendChild(t);
+  _anchorToast(t);
+  setTimeout(function () { t.style.opacity = '0'; setTimeout(function () { t.remove(); }, 320); }, bad ? 3600 : 1600);
+}
+
+// 这一行所有列里，哪些列对应真实数据集文件（src/dst 系），哪些是模型输出（pred/merge）
+// 不走 _cellPath，避免和它相互调用
+function _rowColSpec() {
+  var F = _previewLabels || {};
+  return (F.col_spec && F.col_spec.length) ? F.col_spec : ['src', 'src_loss', 'dst', 'dst_loss', 'pred'];
+}
+function _rowFiles(row) {
+  var F = _previewLabels || {};
+  var spec = _rowColSpec();
+  var out = [];
+  for (var c = 0; c < spec.length; c++) {
+    var k = spec[c];
+    var owner = k === 'src_loss' ? 'src' : (k === 'dst_loss' ? 'dst' : k);
+    if (owner !== 'src' && owner !== 'dst') continue;
+    var arr = (owner === 'src') ? (F.src_fnames || []) : (F.dst_fnames || []);
+    var p = row < arr.length ? arr[row] : '';
+    if (p) out.push({ path: String(p), kind: owner, col: c, row: row });
+  }
+  return out;
+}
+
+// 列的组归属（一次算好，按 col_spec 顺序扫一遍）：
+//   src / src_loss          -> src 组（原图 + 带 loss 的原图）
+//   dst / dst_loss          -> dst 组（目标图 + 带 loss 的目标图）
+//   cast / grade            -> 归到**前面最近的主组**（调色预览，属于 src 或 dst）
+//   pred / merge            -> 归属 dst 对比组；标准五列为左 1×2、右 1×3
+// 返回数组，下标 = 列号
+function _colGroups() {
+  return previewColumnGroups(_rowColSpec());
+}
+
+// 单元格归属：src 组的列指向 src 文件，dst 组的列指向 dst 文件，
+// out 组（pred/merge）没有文件但属于这一行的选择单元。
+function _cellPath(row, col) {
+  var F = _previewLabels || {};
+  var g = _colGroups()[col] || 'out';
+  var path = null;
+  if (g === 'src' || g === 'dst') {
+    var arr = (g === 'src') ? (F.src_fnames || []) : (F.dst_fnames || []);
+    var p = row < arr.length ? arr[row] : '';
+    path = p ? String(p) : null;
+  }
+  if (!path && !_rowFiles(row).length) return null;
+  return { path: path, group: g, col: col, row: row };
+}
+
+function buildHitGrid(nCols, nRows, isMorph) {
+  var host = document.getElementById('preview-hit');
+  if (!host) return;
+  host.innerHTML = '';
+  _cellMeta = [];
+  _curCols = nCols;
+  _curRows = nRows;
+  _hoverRow = -1;
+  if (isMorph || !_previewLabels) { repaintCells(); return; }
+  for (var r = 0; r < nRows; r++) {
+    // 整行 = 一组图。只要这一行有任意一个真实文件，整行就是一个可选单元。
+    var rowSelectable = _rowFiles(r).length > 0;
+    for (var c = 0; c < nCols; c++) {
+      var d = document.createElement('div');
+      d.className = 'pv-cell';
+      d.style.left = (c * 100 / nCols) + '%';
+      d.style.top = (r * 100 / nRows) + '%';
+      d.style.width = (100 / nCols) + '%';
+      d.style.height = (100 / nRows) + '%';
+      d.dataset.row = r;
+      d.dataset.col = c;
+      if (!rowSelectable) {
+        d.style.cursor = 'default';
+        host.appendChild(d);
+        continue;
+      }
+      var _g = _colGroups()[c] || 'out';
+      d.dataset.grp = _g;
+      d.dataset.row = r;
+      d.title = '第 ' + (r + 1) + ' 行 · ' + (_g === 'src' ? 'SRC 原图与重建图' : _g === 'dst' ? 'DST 原图、重建与合成预测' : '输出') + ' · 单击选中整组';
+      (function (el, rr, gg) {
+        el.addEventListener('mouseenter', function () {
+          if (_hoverRow === rr && _hoverGroup === gg) return;
+          _hoverRow = rr; _hoverGroup = gg;
+          repaintCells();
+        });
+      })(d, r, _g);
+      _cellMeta.push({ row: r, col: c, el: d });
+      host.appendChild(d);
+    }
+  }
+  repaintCells();
+}
+
+// 画心跳：整组（整行）作为一个视觉单元
+//   - 悬停与选中只覆盖所属 SRC / DST 对比组，不跨到另一侧。
+// 选中单位 = (行, 组)。组是列里连续的一段：src / dst / out(pred)。
+// 框统一画在 #preview-sel 上，一组一个矩形，所以组内不会有分隔线。
+function _groupRange(group) {
+  var g = _colGroups();
+  var lo = -1, hi = -1;
+  for (var c = 0; c < g.length; c++) {
+    if (g[c] !== group) continue;
+    if (lo < 0) lo = c;
+    hi = c;
+  }
+  return lo < 0 ? null : { lo: lo, hi: hi };
+}
+
+function _paintBox(host, row, group, cls) {
+  var rg = _groupRange(group);
+  if (!rg) return;
+  var nC = _curCols || 1, nR = _curRows || 1;
+  var b = document.createElement('div');
+  b.className = 'pv-box' + (cls ? ' ' + cls : '');
+  b.style.left = (rg.lo * 100 / nC) + '%';
+  b.style.top = (row * 100 / nR) + '%';
+  b.style.width = ((rg.hi - rg.lo + 1) * 100 / nC) + '%';
+  b.style.height = (100 / nR) + '%';
+  host.appendChild(b);
+}
+
+function repaintCells() {
+  // 覆盖层重画
+  var sel = document.getElementById('preview-sel');
+  if (sel) {
+    sel.innerHTML = '';
+    _selUnits.forEach(function (key) {
+      var p = key.split(':');
+      _paintBox(sel, parseInt(p[0], 10), p[1], '');
+    });
+    if (_hoverRow >= 0 && _hoverGroup && !_selUnits.has(_hoverRow + ':' + _hoverGroup)) {
+      _paintBox(sel, _hoverRow, _hoverGroup, 'pv-box--any');
+    }
+  }
+  // 已删除的格子保留红叉
+  for (var j = 0; j < _cellMeta.length; j++) {
+    var c2 = _cellMeta[j];
+    var inf = _cellPath(c2.row, c2.col);
+    var key = inf && inf.path;
+    if (key && _trashedPaths.has(key)) c2.el.classList.add('trashed');
+    else c2.el.classList.remove('trashed');
+    c2.el.dataset.badge = (key && _trashedPaths.has(key)) ? 'x' : '';
+  }
+}
+
+function _infoOf(el) {
+  return { row: parseInt(el.dataset.row, 10), col: parseInt(el.dataset.col, 10) };
+}
+
+// 点选以「组」为单位：点任意一格 = 整行一起选中/取消。
+// 交互语法与 faceid 对齐：
+//   普通点击 = 只选这一组（再点同一组取消）
+//   Ctrl/Cmd = 切换这一组，累积
+//   Shift    = 从上次点的组到这一组的范围
+function toggleCell(el, ev) {
+  var o = _infoOf(el);
+  if (isNaN(o.row) || isNaN(o.col)) return;
+  var e = ev || window.event || {};
+  var shift = !!e.shiftKey, mod = !!(e.ctrlKey || e.metaKey);
+  var row = o.row;
+  var grp = _colGroups()[o.col] || 'out';
+  var key = row + ':' + grp;
+
+  if (shift && _lastCell) {
+    // 范围选：按行跨到上一格所在行，组跟随当前格
+    var a = Math.min(_lastCell.row, row), b = Math.max(_lastCell.row, row);
+    for (var r = a; r <= b; r++) _selUnits.add(r + ':' + grp);
+  } else if (mod) {
+    if (_selUnits.has(key)) _selUnits.delete(key); else _selUnits.add(key);
+    _lastCell = { row: row, group: grp };
+  } else {
+    var only = _selUnits.size === 1 && _selUnits.has(key);
+    _selUnits.clear();
+    if (!only) _selUnits.add(key);
+    _lastCell = { row: row, group: grp };
+  }
+  repaintCells();
+}
+
+// 从选中的「行:组」收集文件：预测列归属 DST，同组只收集一个真实 DST 文件
+function _selectedPaths() {
+  var out = [], seen = {};
+  _selUnits.forEach(function (key) {
+    var parts = key.split(':');
+    var row = parseInt(parts[0], 10), grp = parts[1];
+    var F = _previewLabels || {};
+    var arr = grp === 'src' ? (F.src_fnames || [])
+            : grp === 'dst' ? (F.dst_fnames || []) : [];
+    var pth = row < arr.length ? arr[row] : '';
+    if (pth && !seen[pth] && !_trashedPaths.has(String(pth))) {
+      seen[pth] = 1; out.push(String(pth));
+    }
+  });
+  return out;
+}
+
+// 删除选中：把文件移到同级的 *_trash 目录（复用 FlitGame 的 trash 接口）
+var _undoId=null,_trashBusy=false;
+async function refreshUndoStatus(){
+  try{var r=await fetch('/api/preview/undo');if(r.ok)applyUndoStatus(await r.json());}catch(_){}
+}
+function applyUndoStatus(result){_undoId=result.undo_id||null;if(result.trashed_paths){_trashedPaths=new Set(result.trashed_paths);repaintCells();}document.getElementById('btn-undo').disabled=!_undoId||_trashBusy;}
+async function undoPreviewTrash(){
+  if(!_undoId||_trashBusy)return;
+  _trashBusy=true;document.getElementById('btn-undo').disabled=true;
+  try{
+    var response=await fetch('/api/preview/undo',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({undo_id:_undoId})});
+    var result=await response.json();if(!response.ok)throw new Error(result.error||'恢复失败');
+    (result.restored_paths||[]).forEach(path=>_trashedPaths.delete(path));repaintCells();
+    pvToast('已恢复 '+(result.restored||0)+' 张'+((result.errors||[]).length?' · '+result.errors[0].error:''),!!(result.errors||[]).length);
+    applyUndoStatus(result);
+  }catch(error){pvToast(error.message,true);}finally{_trashBusy=false;document.getElementById('btn-undo').disabled=!_undoId;}
+}
+async function trashSelection(refresh) {
+  if(_trashBusy)return;
+  var paths=_selectedPaths(),group=_batchGroups[_curBatch];
+  if(!paths.length){pvToast('先在预览图上单击选中一组',true);return;}
+  if(!group||!group.batchId){pvToast('该预览缺少批次身份，请刷新后重试',true);return;}
+  _trashBusy=true;
+  try{
+    var response=await fetch('/api/preview/trash',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({batch_id:group.batchId,paths:paths})});
+    var result=await response.json();if(!response.ok)throw new Error(result.error||'删除失败');
+    (result.moved_paths||[]).forEach(path=>_trashedPaths.add(path));
+    if(result.moved>0){_selUnits.clear();_lastCell=null;repaintCells();}
+    pvToast('已移出 '+(result.moved||0)+' 张'+((result.errors||[]).length?' · '+result.errors[0].error:''),!!(result.errors||[]).length);
+    applyUndoStatus(result);
+    if(refresh&&result.moved>0)requestPreview(true);
+  }catch(error){pvToast('删除失败：'+error.message,true);}finally{_trashBusy=false;document.getElementById('btn-undo').disabled=!_undoId;}
+}
+
+(function () {
+  var host = document.getElementById('preview-hit');
+  if (!host) return;
+  host.addEventListener('click', function (e) {
+    var c = e.target && e.target.closest ? e.target.closest('.pv-cell') : null;
+    if (c) toggleCell(c, e);
+  });
+  host.addEventListener('mouseleave', function () {
+    if (_hoverRow === -1 && _hoverGroup === null) return;
+    _hoverRow = -1; _hoverGroup = null;
+    repaintCells();
+  });
+})();
+
+// 一次刷新要几张预览（每张是不同的一批脸）。1=旧行为，4=一次刷出 4 批
+var PREVIEW_BATCHES = 4;
+
+// 忙碌态统一走 class：禁用 + 图标转圈，**绝不改 textContent**
+// （旧代码 btn.textContent='请求中...' 会把 svg 抹掉，之后又被写成"刷新预览"，图标永久丢失）
+function setBusy(btn, on) {
+  if (!btn) return;
+  btn.classList.toggle('is-busy', !!on);
+  btn.disabled = !!on;
+}
+
+// ── 预览等待的可见化（2026-10-26）──────────────────────────────────────
+// 预览只能在训练的「下一个迭代边界」生成（训练循环在 iter 尾部才取请求），
+// 所以点完要等一两秒是常态；撞上保存/备份或慢迭代时会拖到十几秒。
+// 以前这段时间只有图标转圈、一句说明都没有，慢一点就像卡死；
+// 而且一直转到 4 批全部到齐才停。现在：第一批发下来就停转圈，
+// 等待期间把「在等什么、等了多久、一拍多慢」写在预览区顶部。
+var _iterIntervalMs = 0, _iterSeen = null, _iterSeenAt = 0;
+var _previewStartedAt = 0, _previewTicker = null, _previewQuiet = false, _adoptAnyRequest = false;
+
+// 用 SSE 的迭代心跳估「一次迭代多久」：只用于显示进度和定超时预算
+function noteIterTick(iter) {
+  if (!Number.isFinite(iter)) return;
+  var now = Date.now();
+  if (_iterSeen !== null && iter > _iterSeen && _iterSeenAt) {
+    var per = (now - _iterSeenAt) / (iter - _iterSeen);
+    if (per > 100 && per < 600000) _iterIntervalMs = _iterIntervalMs ? (_iterIntervalMs * 0.7 + per * 0.3) : per;
+  }
+  if (iter !== _iterSeen) { _iterSeen = iter; _iterSeenAt = now; }
+}
+
+// 等一次预览的预算：正常就是「到下一个迭代边界」（实测 1-2s 一拍，尖峰 5-12s，
+// 保存/备份时更久）。以前固定 90s，慢的时候会在出图前先判超时；现在按实测
+// 迭代间隔放大：下限 45s、上限 3min。
+function previewBudgetMs() {
+  return Math.min(180000, Math.max(45000, (_iterIntervalMs || 1500) * 8 + 30000));
+}
+
+function setPreviewWait(text) {
+  var el = document.getElementById('preview-wait');
+  if (!el) return;
+  if (text) { el.textContent = text; el.setAttribute('data-show', '1'); }
+  else { el.textContent = ''; el.setAttribute('data-show', '0'); }
+}
+
+function previewWaitText() {
+  var sec = Math.max(0, Math.round((Date.now() - _previewStartedAt) / 1000));
+  var got = _previewBatchGot ? '已收到 ' + _previewBatchGot + '/' + PREVIEW_BATCHES + ' 批 · ' : '';
+  var per = _iterIntervalMs ? ' · 约 ' + (_iterIntervalMs / 1000).toFixed(1) + 's/次迭代' : '';
+  return got + '等训练走到下一个迭代边界才出图 · 已等 ' + sec + 's' + per;
+}
+
+function stopPreviewTicker() {
+  if (_previewTicker) { clearInterval(_previewTicker); _previewTicker = null; }
+  setPreviewWait('');
+}
+
+// 收掉「等待中」：训练停了、请求失败、出图了都要收，别让按钮一直转
+function abortPreviewWait() {
+  var wasPending = _previewPending;
+  _previewPending = false;
+  clearTimeout(_previewWatchdog); _previewWatchdog = null;
+  clearTimeout(_previewSettleTimer); _previewSettleTimer = null;
+  stopPreviewTicker();
+  if (wasPending) setBusy(document.getElementById('btn-refresh'), false);
+}
+
+function requestPreview(quiet) {
+  if (!monitorRuntime.capabilities.preview) { addLog('当前模式未连接实时预览'); return; }
+  if (_previewPending) {
+    if (!quiet) addLog(_previewBatchGot ? '正在更新预览（已收到 ' + _previewBatchGot + ' 批）…' : '上一次刷新还在等训练出图…');
+    return;
+  }
+  _bootPreviewDone=true;
+  clearTimeout(_bootPreviewTimer);_bootPreviewTimer=null;
+  // quiet：页面上已经有图（刷新后从缓存恢复、自动刷新、删完补刷），
+  // 后台补一批就行 —— 不盖骨架、也不让按钮转圈。
+  _previewQuiet=!!quiet;
+  setPreviewLoading(true,_previewQuiet?'正在更新预览…':'正在等待训练生成预览…');
+  if(!_previewQuiet)setBusy(document.getElementById('btn-refresh'), true);
+  _previewPending = true;
+  _previewBatchGot = 0;
+  _adoptAnyRequest = false;
+  clearTimeout(_previewSettleTimer);
+  clearTimeout(_previewWatchdog);
+  _activePreviewRequest='p-'+Date.now().toString(36)+'-'+Math.random().toString(36).slice(2);
+  _requestBatchIds=new Set();
+  _autoswitched = false;
+  _renderPreviewTabs();
+  _previewStartedAt=Date.now();
+  clearInterval(_previewTicker);
+  // 只有用户明确点刷新才显示等待条：自动刷新/补刷每 8s 一次，刷出提示反而闪
+  if(!_previewQuiet){
+    setPreviewWait(previewWaitText());
+    _previewTicker=setInterval(function(){
+      if(!_previewPending){stopPreviewTicker();return;}
+      setPreviewWait(previewWaitText());
+    },500);
+  }
+  // 只发一次请求。结果由 SSE 的 'preview' 事件推回来（见 onPreviewEvent），
+  // 前端不再轮询 /preview —— 轮询是之前空转、DOM 反复重建、hover 失效的根源。
+  // Arm before the request so a stalled HTTP response also reaches a recoverable timeout.
+  _previewWatchdog = setTimeout(function () {
+    if (!_previewPending) return;
+    var got = _previewBatchGot;
+    abortPreviewWait();
+    if (got) addLog('已显示收到的 ' + got + ' 批预览');
+    else if (_previewQuiet) addLog('预览这次没更新（训练可能正忙），图还是上一次的', true);
+    else {setPreviewLoading(false,'预览等待超时，请重试');addLog('预览等待超时，可重试', true);}
+  }, previewBudgetMs());
+  fetch('/request-preview?batches=' + PREVIEW_BATCHES+'&request_id='+encodeURIComponent(_activePreviewRequest)).then(function (response) {
+    if (response.status === 409) {
+      // 服务端预览队列只有一个槽：刷新页面时，上一页那个请求可能还占着。
+      // 它的预览照样会推回来，只是 request_id 不是我们的 —— 收下就行，
+      // 不要再报「请求失败」让用户手点重试。
+      _adoptAnyRequest = true;
+      addLog('已有一次预览正在生成，等它推回来…');
+      return;
+    }
+    if(!response.ok) throw new Error('preview unavailable');
+    if(monitorRuntime.mode==='demo')return response.json().then(function(msg){(msg.batches||[msg]).forEach(batch=>onPreviewEvent(batch));finishPreviewRequest();});
+    addLog('已请求预览（最多 ' + PREVIEW_BATCHES + ' 批）…');
+  }).catch(function () {
+    abortPreviewWait();
+    if(!_previewQuiet)setPreviewLoading(false,'预览请求失败，请重试');
+    addLog('预览请求失败', true);
+  });
+}
+
+var _activePreviewRequest=null,_requestBatchIds=new Set();
+var _previewBatchGot = 0;
+var _autoswitched = false;
+var _previewWatchdog = null;
+var _previewSettleTimer = null;
+
+function finishPreviewRequest() {
+  if (!_previewPending) return;
+  _previewPending = false;
+  clearTimeout(_previewWatchdog);
+  clearTimeout(_previewSettleTimer);
+  stopPreviewTicker();
+  setBusy(document.getElementById('btn-refresh'), false);
+  addLog('已显示收到的 ' + _previewBatchGot + ' 批预览');
+}
+
+// SSE 推来一批预览：直接画，不问、不轮询
+function onPreviewEvent(msg,restoring) {
+  if(!msg||!msg.previews||!msg.previews.length)return;
+  if(!restoring&&msg.request_id&&_activePreviewRequest&&!_adoptAnyRequest&&msg.request_id!==_activePreviewRequest)return;
+  var id=msg.batch_id||('legacy-'+Date.now()+'-'+Math.random());
+  if(_requestBatchIds.has(id)||_batchGroups.some(group=>group.batchId===id))return;
+  _bootPreviewDone=true;clearTimeout(_bootPreviewTimer);_bootPreviewTimer=null;
+  _requestBatchIds.add(id);_previewBatchGot++;
+  // 第一张到手就停转圈：用户要的是图，图已经画在屏幕上了。
+  // 剩下的批次继续在后台补齐（以前要等 4 批全到才停，慢的时候按钮像卡死）。
+  if(!restoring&&_previewBatchGot===1&&_previewPending){
+    stopPreviewTicker();
+    setBusy(document.getElementById('btn-refresh'), false);
+  }
+  var group=msg.previews.map(p=>({name:p.name,data:p.data}));
+  group.labels=msg.labels||null;group.batchId=id;group.requestId=msg.request_id;
+  if(!_autoswitched&&!restoring){
+    _batchGroups=[];_curBatch=0;_curIndex=0;
+    document.getElementById('preview-hit').inert=true;
+  }
+  _batchGroups.push(group);
+  while(_batchGroups.length>MAX_BATCHES){_batchGroups.shift();_curBatch=Math.max(0,_curBatch-1);}
+  if(!_autoswitched){_autoswitched=true;switchView(0,0);}
+  _renderPreviewTabs();
+  clearTimeout(_previewSettleTimer);
+  if(_previewBatchGot>=PREVIEW_BATCHES)finishPreviewRequest();
+  else if(_previewPending&&!msg.request_id)_previewSettleTimer=setTimeout(finishPreviewRequest,3000);
+}
+function onPreviewComplete(msg){
+  if(!_adoptAnyRequest&&msg.request_id!==_activePreviewRequest)return;
+  finishPreviewRequest();
+  if(msg.error){pvToast('已收到 '+_previewBatchGot+' 批 · '+msg.error,true);if(!_previewBatchGot)setPreviewLoading(false,'预览生成失败，请重试');}
+}
+async function restorePreviewCache(){
+  try{
+    var response=await fetch('/api/preview-cache');if(!response.ok)return;
+    var data=await response.json();
+    if(_previewPending||!(data.batches||[]).length)return;
+    if(_batchGroups.length&&!data.batches.some(msg=>_batchGroups.some(group=>group.batchId===msg.batch_id)))return;
+    _batchGroups=[];_curBatch=0;_curIndex=0;_autoswitched=false;_requestBatchIds=new Set();
+    data.batches.forEach(msg=>onPreviewEvent(msg,true));
+  }catch(_){}
+}
+
+// 密码保护已关闭：保存/退出直接用 confirm 确认，不再弹密码框
+function requestSave() {
+  if(!monitorRuntime.capabilities.save) return addLog('当前模式不能控制训练',true);
+  _doSave('');
+}
+function _doSave(pwd) {
+  const btn = document.getElementById('btn-save');
+  btn.disabled = true;
+  fetch('/request-save', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({auth: pwd}),
+  }).then(response => {
+    if(!response.ok) throw new Error();
+    addLog('备份请求已受理，等待训练侧写盘');
+    setTimeout(() => { btn.disabled = false; }, 3000);
+  }).catch(function(){quitPending=false;trainingState='running';setConnectionStatus();btn.disabled=false;addLog('保存请求失败',true);});
+}
+
+function exportDfm() {
+  if(!monitorRuntime.capabilities.save) return addLog('当前模式不能控制训练',true);
+  if(!confirm('把当前模型导出为 DFM（换脸合成用）？\n导出期间训练继续跑，约 1-2 分钟。')) return;
+  const btn = document.getElementById('btn-export-dfm');
+  btn.disabled = true;
+  fetch('/export-dfm', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: '{}'})
+    .then(r => r.json())
+    .then(d => {
+      if(!d.ok){ btn.disabled = false; return addLog(d.error || '导出启动失败', true); }
+      addLog('开始导出 DFM：' + (d.name || '模型'));
+      pollExportDfm();
+    })
+    .catch(() => { btn.disabled = false; addLog('导出请求失败', true); });
+}
+
+function pollExportDfm() {
+  const btn = document.getElementById('btn-export-dfm');
+  fetch('/export-dfm').then(r => r.json()).then(d => {
+    if(d.running){ setTimeout(pollExportDfm, 3000); return; }
+    btn.disabled = !monitorRuntime.capabilities.save;
+    if(d.ok && d.dfm){ addLog('DFM 已导出：' + d.dfm.name + '（' + d.dfm.mb + ' MB）'); }
+    else { addLog(d.error || 'DFM 导出失败，见 logs/export_dfm.log', true); }
+  }).catch(() => { btn.disabled = false; });
+}
+
+function requestQuit() {
+  if(!monitorRuntime.capabilities.quit) return addLog('当前模式不能控制训练',true);
+  _doQuit('');
+}
+function _doQuit(pwd) {
+  if (!confirm('确认保存并退出训练？')) return;
+  const btn = document.getElementById('btn-quit');
+  btn.disabled = true;
+  // 立刻进入「退出训练中」：不等 /request-quit 的往返，否则点击后这一两秒什么反馈都没有
+  quitPending = true;
+  trainingState = 'stopping';
+  setConnectionStatus();
+  setTerminalEmptyHint('正在保存并退出 · 进度见终端上方的进度条…');
+  var saveBtn = document.getElementById('btn-save');
+  if (saveBtn) saveBtn.disabled = true;
+  fetch('/request-quit', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({auth: pwd}),
+  }).then(function(response){if(!response.ok)throw new Error();quitPending=true;trainingState='stopping';setConnectionStatus();addLog('退出请求已受理：下个迭代边界开始保存，进度见终端上方…');}).catch(function(){quitPending=false;trainingState='running';setConnectionStatus();btn.disabled=false;var sb=document.getElementById('btn-save');if(sb)sb.disabled=false;addLog('退出请求失败',true);});
+}
+
+// Event Log 已移除（信息密度最低，却占用一整块主区）。
+// 操作回执改为设计基座的 .toast：只说结果，不建日志历史。
+let _toastTimer = null;
+function addLog(msg, isError) {
+  let t = document.getElementById('toast');
+  if (!t) {
+    t = document.createElement('div');
+    t.id = 'toast';
+    t.className = 'toast';
+    document.body.appendChild(t);
+  }
+  t.textContent = msg;
+  t.classList.toggle('toast--error', !!isError);
+  _anchorToast(t);
+  t.setAttribute('data-show', '1');
+  clearTimeout(_toastTimer);
+  _toastTimer = setTimeout(function () { t.setAttribute('data-show', '0'); }, isError ? 5000 : 2600);
+}
+
+// 密码功能已归档（2026-10-18）：保存/退出/应用参数都直接执行，
+// 破坏性操作只用原生 confirm() 做一次确认。
+function connect() {
+  clearTimeout(trainingRetryTimer);trainingRetryTimer=null;
+  if(trainingState==='stopped')return;
+  if(trainingEvents)trainingEvents.close();
+  const es = new EventSource('/events');
+  trainingEvents=es;
+  es.onopen = () => { if(es!==trainingEvents||trainingState==='stopped'){es.close();return;} trainingStreamConnected=false;setConnectionStatus('');queueInitialPreview(); };
+  es.onerror = () => {
+    if(es!==trainingEvents||trainingState==='stopped'){es.close();return;}
+    trainingStreamConnected=false;
+    setDotLive(false); setConnectionStatus(trainingState==='running'?'训练中 · 预览暂不可用':'未启动');
+    clearTimeout(_bootPreviewTimer);_bootPreviewTimer=null;
+    if(!previewImageReady()&&!_previewPending)setPreviewLoading(false,trainingState==='running'?'预览暂不可用':'训练未启动');
+    es.close();
+    clearTimeout(trainingRetryTimer);
+    trainingRetryTimer=setTimeout(async function(){trainingRetryTimer=null;await refreshTrainingStatus(false);if(trainingState!=='stopped')connect();}, 3000);
+  };
+  es.onmessage = e => {
+    if(es!==trainingEvents||trainingState==='stopped')return;
+    try {
+      var msg = JSON.parse(e.data);
+      if(msg&&(Number.isFinite(msg.iter)||msg.type==='preview')){trainingStreamConnected=true;setDotLive(true);setConnectionStatus('');}
+      if (msg && msg.type === 'preview') onPreviewEvent(msg);
+      else if(msg && msg.type === 'preview_complete') onPreviewComplete(msg);
+      else handleData(msg);
+    } catch(_) {}
+  };
+}
+_renderPreviewTabs();
+initMonitorRuntime().finally(function(){connect();loadLossHistory();});
+
+const lb = document.getElementById('lightbox');
+lb.addEventListener('click', () => lb.classList.remove('open'));
+document.addEventListener('keydown', e => { if (e.key === 'Escape') lb.classList.remove('open'); });
+// 单击＝选中格子（见 buildHitGrid），双击＝放大
+document.querySelector('.preview-img-wrap').addEventListener('dblclick', () => {
+  var img = document.getElementById('preview-img');
+  if (!img || img.style.display === 'none' || !img.src) return;
+  document.getElementById('lb-img').src = img.src;
+  lb.classList.add('open');
+});
+
+// ========== Keyboard Shortcuts ==========
+document.addEventListener('keydown', function(e){
+  // Sidebar close (always works)
+  if (e.key === 'Escape') { if(window.AppShell)AppShell.close(); return; }
+  // Ignore if typing in an input
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if ((e.key === ' ' || e.key === 'Space') && !e.target.closest('button,a,select,summary,[contenteditable]')) { e.preventDefault(); requestPreview(); }
+  if (e.ctrlKey && e.key === 's') { e.preventDefault(); requestSave(); }
+  if (e.ctrlKey && e.key === 'q') { e.preventDefault(); requestQuit(); }
+});
+
+// ========== Auto-Refresh Preview ==========
+let _autoRefreshTimer = null;
+// 自动刷新默认关闭：开着会让 _batchGroups 每 8s 被清空重建，
+// 预览图在用户眼皮底下自己轮播，选中框也会被抹掉。必须显式开启。
+function toggleAutoRefresh() {
+  const btn = document.getElementById('btn-auto-refresh');
+  if (_autoRefreshTimer) {
+    clearInterval(_autoRefreshTimer);
+    _autoRefreshTimer = null;
+    btn.setAttribute('aria-pressed', 'false');
+    addLog('自动刷新已关闭');
+  } else {
+    _autoRefreshTimer = setInterval(function () { requestPreview(true); }, 8000);
+    btn.setAttribute('aria-pressed', 'true');
+    addLog('自动刷新已开启（每 8s）');
+    requestPreview(true); // trigger immediately
+  }
+}
+
+// ========== Load Model Info for Sidebar ==========
+async function loadModelInfo() {
+  try {
+    const [optsR, modelsR] = await Promise.all([
+      fetch('/current-model-options'),
+      fetch('/api/models'),
+    ]);
+    const opts = await optsR.json();
+    const models = await modelsR.json();
+    const parts = [];
+    if (opts.model_name) parts.push(opts.model_name);
+    if (opts.resolution) parts.push(opts.resolution + 'px');
+    if (opts.face_type) parts.push(opts.face_type);
+    if (opts.archi) parts.push(opts.archi);
+    // 模型摘要进共享侧边栏的标题区
+    if (window.AppShell && parts.length) AppShell.setTitle(parts.join(' | '));
+  } catch(_) {}
+}
+loadModelInfo();
+
+// ── 右键跳转：预览图上右键 → 定位样本行 → 复制路径 / 打开所在文件夹（2026-10-14）──
+(function() {
+  var menu = null;
+  function closeMenu() { if (menu) { menu.remove(); menu = null; } }
+  document.addEventListener('click', closeMenu);
+  window.addEventListener('blur', closeMenu);
+
+  function buildMenu(e, img, row) {
+    var F = _previewLabels || {};
+    var srcF = F.src_fnames || [], dstF = F.dst_fnames || [];
+    if (!srcF.length && !dstF.length) return;
+    var nRows = F.n_samples || 4;
+    if (!nRows || nRows <= 0) return;
+    row = Math.max(0, Math.min(nRows - 1, row));
+    var sPath = row < srcF.length ? String(srcF[row]) : '';
+    var dPath = row < dstF.length ? String(dstF[row]) : '';
+    closeMenu();
+    menu = document.createElement('div');
+    menu.style.cssText = 'position:fixed;z-index:99999;background:var(--card);border:1px solid var(--hairline);'
+      + 'border-radius:var(--r-2);box-shadow:0 8px 24px var(--shadow-toast);padding:6px 0;min-width:260px;font-size:var(--fs-1);';
+    menu.style.left = Math.min(e.clientX, window.innerWidth - 290) + 'px';
+    menu.style.top = Math.min(e.clientY, window.innerHeight - 160) + 'px';
+    function item(label, sub, onClick) {
+      var it = document.createElement('div');
+      it.style.cssText = 'padding:7px 14px;cursor:pointer;color:var(--ink);display:flex;flex-direction:column;gap:2px;';
+      it.onmouseenter = function() { it.style.background = 'var(--hover-strong)'; };
+      it.onmouseleave = function() { it.style.background = ''; };
+      var l1 = document.createElement('div'); l1.textContent = label; l1.style.fontWeight = '600';
+      it.appendChild(l1);
+      if (sub) { var l2 = document.createElement('div'); l2.textContent = sub; l2.style.cssText = 'color:var(--ink-2);font-size:var(--fs-dense) /*dense*/;max-width:250px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;'; it.appendChild(l2); }
+      it.onclick = function(ev) { ev.stopPropagation(); onClick(); closeMenu(); };
+      menu.appendChild(it);
+      return it;
+    }
+    function copyText(txt) {
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt);
+      else { var ta = document.createElement('textarea'); ta.value = txt; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }
+    }
+    function revealToast(msg, bad) {
+      var t = document.createElement('div');
+      t.textContent = msg;
+      t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:28px;z-index:100000;'
+        + 'padding:8px 14px;border-radius:var(--r-2);font-size:var(--fs-1);line-height:1.4;font-family:var(--font);color:var(--ink);pointer-events:none;max-width:80vw;'
+        + 'background:' + (bad ? 'var(--error)' : 'var(--card)')
+        + ';box-shadow:0 6px 20px var(--shadow-toast);transition:opacity .25s;';
+      document.body.appendChild(t);
+      _anchorToast(t);
+      setTimeout(function() { t.style.opacity = '0'; setTimeout(function() { t.remove(); }, 320); }, bad ? 3600 : 1600);
+    }
+    function revealPath(p, side) {
+      if (!p) return;
+      fetch('/reveal-path', { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify({ path: p }) })
+        .then(function(r) { return r.json().catch(function() { return {}; }); })
+        .then(function(res) {
+          if (res && res.ok) revealToast('已在资源管理器定位 ' + side + '：' + _shortName(p));
+          else revealToast('定位失败：' + ((res && res.error) || '未知错误'), true);
+        })
+        .catch(function() { revealToast('定位失败：请求未送达', true); });
+    }
+    var header = document.createElement('div');
+    header.textContent = '\u7b2c ' + (row + 1) + ' \u884c\u6837\u672c';
+    header.style.cssText = 'padding:6px 14px 4px;color:var(--ink-3);font-size:var(--fs-dense) /*dense*/;border-bottom:1px solid var(--hover-strong);margin-bottom:4px;';
+    menu.appendChild(header);
+    if (sPath) {
+      item('\u590d\u5236 SRC \u8def\u5f84', sPath, function() { copyText(sPath); });
+      item('\u6253\u5f00 SRC \u6240\u5728\u6587\u4ef6\u5939', '', function() {
+        revealPath(sPath, 'SRC');
+      });
+    }
+    if (dPath) {
+      item('\u590d\u5236 DST \u8def\u5f84', dPath, function() { copyText(dPath); });
+      item('\u6253\u5f00 DST \u6240\u5728\u6587\u4ef6\u5939', '', function() {
+        revealPath(dPath, 'DST');
+      });
+    }
+    document.body.appendChild(menu);
+  }
+
+  // 原图（内嵌预览）：直接按行高换算
+  var wrap = document.querySelector('.preview-img-wrap');
+  if (wrap) {
+    wrap.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      var img = document.getElementById('preview-img');
+      if (!img || img.style.display === 'none') return;
+      var F = _previewLabels || {};
+      var nCols = F.n_cols || 5;
+      var nRows = F.n_samples || Math.round(img.naturalHeight / (img.naturalWidth / nCols));
+      if (!nRows || nRows <= 0) return;
+      var rect = img.getBoundingClientRect();
+      var cellH = rect.height / nRows;
+      buildMenu(e, img, Math.floor((e.clientY - rect.top) / cellH));
+    });
+  }
+
+  // 放大层（lightbox）：object-fit:contain 需要先把点击坐标映射回图片实际显示区
+  var lb = document.getElementById('lightbox');
+  if (lb) {
+    lb.addEventListener('contextmenu', function(e) {
+      e.preventDefault();
+      var img = document.getElementById('lb-img');
+      if (!img || !img.naturalWidth) return;
+      var F = _previewLabels || {};
+      var nCols = F.n_cols || 5;
+      var nRows = F.n_samples || Math.round(img.naturalHeight / (img.naturalWidth / nCols));
+      if (!nRows || nRows <= 0) return;
+      var rect = img.getBoundingClientRect();
+      // contain 的实际显示尺寸
+      var scale = Math.min(rect.width / img.naturalWidth, rect.height / img.naturalHeight);
+      var dispW = img.naturalWidth * scale, dispH = img.naturalHeight * scale;
+      var offX = (rect.width - dispW) / 2, offY = (rect.height - dispH) / 2;
+      var y = e.clientY - rect.top - offY;
+      if (y < 0 || y > dispH) return;
+      buildMenu(e, img, Math.floor(y / (dispH / nRows)));
+    });
+  }
+})();
+
+window.addEventListener('resize', function() {
+  var img = document.getElementById('preview-img');
+  if (img.style.display !== 'none') renderLabels();
+});
+
+// ========== Field Definitions ==========
+const ARCH_FIELDS = [
+  ['resolution', '分辨率', v => v + 'px'],
+  ['face_type', '人脸类型', null],
+  ['archi', 'AE 架构', null],
+  ['ae_dims', 'AE 维度', null],
+  ['e_dims', '编码器维度', null],
+  ['d_dims', '解码器维度', null],
+  ['d_mask_dims', '解码器 Mask 维度', null],
+];
+
+const TRAIN_FIELDS = [
+  ['adabelief', 'AdaBelief 优化器', v => v ? '是' : '否'],
+  ['clipgrad', '梯度裁剪', v => v ? '是' : '否'],
+  ['use_bf16', 'BF16 混合精度', v => v ? '是' : '否'],
+  ['models_opt_on_gpu', '优化器在 GPU', v => v ? '是' : '否'],
+  ['gan_power', 'GAN 强度', v => parseFloat(v).toFixed(4)],
+  ['gan_patch_size', 'GAN 块大小', null],
+  ['gan_dims', 'GAN 维度', null],
+  ['true_face_power', 'True Face 强度', v => parseFloat(v).toFixed(4)],
+  ['use_fast_generator', '快速生成器', v => v ? '是' : '否'],
+  ['pretrain', '预训练模式（已停用，强制关闭）', () => '否'],
+  ['gradient_checkpointing', '梯度检查点', v => v ? '是' : '否'],
+];
+
+const TR_FIELDS = [
+  ['tr', 'lr', 'float', '学习率'],
+  ['tr', 'lr_cos', 'int', '余弦退火周期'],
+  ['tr', 'lr_dropout', 'select', '学习率 Dropout', {n:'关闭', y:'开启', cpu:'CPU'}],
+  ['tr', 'random_src_flip', 'toggle', 'SRC 随机翻转'],
+  ['tr', 'random_dst_flip', 'toggle', 'DST 随机翻转'],
+  ['tr', 'random_hsv_power', 'float', '随机 HSV 强度'],
+  ['tr', 'face_style_power', 'float', '人脸风格强度'],
+  ['tr', 'bg_style_power', 'float', '背景风格强度'],
+  ['tr', 'vgg_perceptual_power', 'float', 'VGG感知损失'],
+  ['tr', 'masked_training', 'toggle', '遮罩区域训练'],
+  ['tr', 'blur_out_mask', 'toggle', '羽化遮罩外围'],
+  ['tr', 'eyes_mouth_prio', 'toggle', '嘴眼优先'],
+  ['tr', 'eyes_scale', 'slider', '眼睛范围系数（1=原始，>1 扩大，<1 收缩）', {min: 0.25, max: 2.0, step: 0.05}],
+  ['tr', 'mouth_scale', 'slider', '嘴巴范围系数（1=原始，>1 扩大，<1 收缩）', {min: 0.25, max: 2.0, step: 0.05}],
+  ['tr', 'uniform_yaw', 'toggle', 'Yaw 均匀分布'],
+  ['tr', 'pretrain_single_decoder', 'toggle', '预训练单解码器'],
+];
+
+const SP_FIELDS = [
+  ['sp', 'rotation_range', 'range', '旋转范围'],
+  ['sp', 'scale_range', 'range', '缩放范围'],
+  ['sp', 'tx_range', 'range', '水平位移'],
+  ['sp', 'ty_range', 'range', '垂直位移'],
+];
+
+const OC_FIELDS = [
+  ['oc', 'warp', 'toggle', '扭曲'],
+  ['oc', 'transform', 'toggle', '变换'],
+  ['oc', 'ct_mode', 'select', '色彩迁移', {none:'无', rct:'RCT', mt:'MT(RGB遮罩加权)', lct:'LCT', mkl:'MKL', idt:'IDT', sot:'SOT', sot_s:'SOT-S', lut:'LUT'}],
+  ['oc', 'random_occlusion', 'toggle', '随机遮挡'],
+  ['oc', 'random_noise', 'toggle', '随机噪点'],
+  ['oc', 'random_color_power', 'float', '随机偏色强度'],
+  ['oc', 'random_color_alg', 'select', '随机偏色算法', {none:'关闭', direct:'直接（强制正常光照）', rct:'RCT', mt:'MT(遮罩加权)', lct:'LCT'}],
+  ['oc', 'edge_enhance_power', 'float', '边缘强化'],
+  ['oc', 'preview_grade_alg', 'select', '合并预览调色', {same:'跟随颜色模式', none:'不调色', rct:'RCT', mt:'MT(RGB遮罩加权)', lct:'LCT', mkl:'MKL', idt:'IDT', sot:'SOT', lut:'LUT'}],
+];
+
+const LD_FIELDS = [
+  ['ld', 'batch_size', 'int', 'Batch Size'],
+];
+
+const SV_FIELDS = [
+  ['sv', 'crash_threshold', 'float', '崩溃阈值'],
+  ['sv', 'backup_interval', 'int', '备份间隔（迭代数）'],
+  ['sv', 'max_backups', 'int', '最大备份数'],
+];
+
+// ========== State ==========
+let _pendingPayload = null;
+
+// ========== Apply（密码已关闭，直接应用） ==========
+// 原 openPwdModal / closePwdModal / confirmPassword 已归档，保留这些名字
+// 是为了不打断可能存在的其它调用点，行为改为「直接应用」。
+function openPwdModal() {}
+function closePwdModal() { _pendingPayload = null; }
+async function confirmPassword() {
+  const payload = _pendingPayload;
+  closePwdModal();
+  await doApply(payload, '');
+}
+
+// ========== Build ==========
+function buildReadonlyRow(label, valueHtml) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = label;
+  const val = document.createElement('span');
+  val.className = 'val';
+  val.innerHTML = valueHtml;
+  row.appendChild(lbl);
+  row.appendChild(val);
+  return row;
+}
+
+function buildField(group, key, type, label, opts) {
+  const row = document.createElement('div');
+  row.className = 'row';
+  const lbl = document.createElement('span');
+  lbl.className = 'lbl';
+  lbl.textContent = label;
+  row.appendChild(lbl);
+  const ctrl = document.createElement('div');
+  ctrl.className = 'ctrl';
+  if (type === 'toggle') {
+    const le = document.createElement('label');
+    le.className = 'toggle';
+    const cb = document.createElement('input');
+    cb.type = 'checkbox'; cb.dataset.group = group; cb.dataset.fieldKey = key;
+    const sp = document.createElement('span');
+    sp.className = 'slider';
+    le.appendChild(cb); le.appendChild(sp);
+    ctrl.appendChild(le);
+  } else if (type === 'select') {
+    const sel = document.createElement('select');
+    sel.dataset.group = group; sel.dataset.fieldKey = key;
+    for (const [val, txt] of Object.entries(opts)) {
+      const opt = document.createElement('option');
+      opt.value = val; opt.textContent = txt;
+      sel.appendChild(opt);
+    }
+    ctrl.appendChild(sel);
+  } else if (type === 'slider') {
+    const o = opts || {};
+    const rc = document.createElement('div');
+    rc.className = 'range-ctrl';
+    const sl = document.createElement('input'); sl.type = 'range';
+    sl.min = (o.min !== undefined ? o.min : 0.25);
+    sl.max = (o.max !== undefined ? o.max : 2.0);
+    sl.step = (o.step !== undefined ? o.step : 0.05);
+    sl.dataset.group = group; sl.dataset.fieldKey = key;
+    const lbl = document.createElement('span'); lbl.className = 'sep';
+    lbl.textContent = sl.value;
+    sl.addEventListener('input', function () { lbl.textContent = sl.value; });
+    rc.appendChild(sl); rc.appendChild(lbl);
+    ctrl.appendChild(rc);
+  } else if (type === 'range') {
+    const rc = document.createElement('div');
+    rc.className = 'range-ctrl';
+    const i0 = document.createElement('input'); i0.type = 'text';
+    i0.dataset.group = group; i0.dataset.fieldKey = key; i0.dataset.rangeIdx = '0'; i0.placeholder = 'min';
+    const sp = document.createElement('span'); sp.className = 'sep'; sp.textContent = '~';
+    const i1 = document.createElement('input'); i1.type = 'text';
+    i1.dataset.group = group; i1.dataset.fieldKey = key; i1.dataset.rangeIdx = '1'; i1.placeholder = 'max';
+    rc.appendChild(i0); rc.appendChild(sp); rc.appendChild(i1);
+    ctrl.appendChild(rc);
+  } else {
+    const inp = document.createElement('input'); inp.type = 'text';
+    inp.dataset.group = group; inp.dataset.fieldKey = key; inp.placeholder = key;
+    ctrl.appendChild(inp);
+  }
+  row.appendChild(ctrl);
+  return row;
+}
+
+function getVal(el) {
+  if (el.type === 'checkbox') return el.checked;
+  if (el.tagName === 'SELECT') return el.value;
+  const raw = el.value.trim();
+  const n = Number(raw);
+  if (!isNaN(n) && raw !== '') return n;
+  return raw;
+}
+
+function setVal(el, val) {
+  if (el.type === 'checkbox') { el.checked = !!val; return; }
+  if (el.tagName === 'SELECT') { el.value = String(val); return; }
+  if (typeof val === 'number') { el.value = String(val); return; }
+  el.value = val != null ? String(val) : '';
+}
+
+  function formatVal(v, fmt) {
+    // 无数据时一律显示破折号，避免出现 undefinedpx / NaN 这类硬故障串
+    if (v === undefined || v === null) return '<span style="color:var(--ink-3)">—</span>';
+    if (fmt) {
+      var out;
+      try { out = fmt(v); } catch (e) { return '<span style="color:var(--ink-3)">—</span>'; }
+      if (out === undefined || out === null || /^(undefined|NaN)/.test(String(out)))
+        return '<span style="color:var(--ink-3)">—</span>';
+      return out;
+    }
+    if (v === true) return '是';
+    if (v === false) return '否';
+    return String(v);
+  }
+
+// ========== Data Loading ==========
+async function loadAll() {
+  if (!document.getElementById('st-content')) return;   // 卡片已删除，静默跳过
+  document.getElementById('st-loading').style.display = 'block';
+  document.getElementById('st-content').style.display = 'none';
+  try {
+    const [modelR, genR] = await Promise.all([
+      fetch('/current-model-options'),
+      fetch('/current-settings'),
+    ]);
+    const modelOpts = await modelR.json();
+    const genSettings = await genR.json();
+    renderAll(modelOpts, genSettings);
+    document.getElementById('st-loading').style.display = 'none';
+    document.getElementById('st-content').style.display = 'block';
+      document.getElementById('st-loading').style.display = 'none';
+    var _lr=document.getElementById('last-refresh');if(_lr)_lr.textContent='最后刷新 '+new Date().toLocaleTimeString();
+      updateSettingsSummary(modelOpts);
+  } catch(e) {
+    document.getElementById('st-loading').textContent = '加载失败: ' + e.message;
+  }
+}
+
+function renderAll(modelOpts, genSettings) {
+  document.getElementById('arch-fields').innerHTML = '';
+  ARCH_FIELDS.forEach(([key, label, fmt]) => {
+    document.getElementById('arch-fields').appendChild(buildReadonlyRow(label, formatVal(modelOpts[key], fmt)));
+  });
+  document.getElementById('train-fields').innerHTML = '';
+  TRAIN_FIELDS.forEach(([key, label, fmt]) => {
+    document.getElementById('train-fields').appendChild(buildReadonlyRow(label, formatVal(modelOpts[key], fmt)));
+  });
+  populateEditable('sp-fields', 'sp', SP_FIELDS, genSettings.sample_process_options || {});
+  populateEditable('oc-fields', 'oc', OC_FIELDS, genSettings.output_sample_types || {});
+  populateEditable('tr-fields', 'tr', TR_FIELDS, modelOpts);
+  populateEditable('ld-fields', 'ld', LD_FIELDS, genSettings.loader || {});
+  populateEditable('sv-fields', 'sv', SV_FIELDS, modelOpts);
+}
+
+function populateEditable(containerId, group, fieldDefs, data) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  fieldDefs.forEach(([g, key, type, label, opts]) => {
+    if (g !== group) return;
+    const row = buildField(g, key, type, label, opts);
+    container.appendChild(row);
+    const els = container.querySelectorAll(`[data-group="${group}"][data-field-key="${key}"]`);
+    els.forEach(el => {
+      const ridx = el.dataset.rangeIdx;
+      if (ridx !== undefined) {
+        const v = data[key];
+        if (Array.isArray(v)) setVal(el, v[parseInt(ridx)]);
+      } else {
+        setVal(el, data[key]);
+      }
+    });
+  });
+}
+
+// ========== Collect ==========
+function collectEditable() {
+  const result = {};
+  const rangeBuf = {};
+  document.querySelectorAll('[data-group]').forEach(el => {
+    const group = el.dataset.group;
+    const key = el.dataset.fieldKey;
+    const ridx = el.dataset.rangeIdx;
+    if (!group || !key) return;
+    if (!result[group]) result[group] = {};
+    if (ridx !== undefined) {
+      const bk = group + '\t' + key;
+      if (!rangeBuf[bk]) rangeBuf[bk] = [];
+      rangeBuf[bk][parseInt(ridx)] = getVal(el);
+    } else {
+      result[group][key] = getVal(el);
+    }
+  });
+  for (const [k, arr] of Object.entries(rangeBuf)) {
+    const sep = k.indexOf('\t');
+    result[k.slice(0, sep)][k.slice(sep + 1)] = arr;
+  }
+  return result;
+}
+
+// ========== Apply ==========
+function onApply() {
+  if (!document.getElementById("st-content")) return;
+  const collected = collectEditable();
+  const genPayload = {};
+  if (collected.sp) genPayload.sample_process_options = collected.sp;
+  if (collected.oc) genPayload.output_sample_types = collected.oc;
+  if (collected.ld) genPayload.loader = collected.ld;
+  const modelPayload = {};
+  if (collected.tr) Object.assign(modelPayload, collected.tr);
+  if (collected.sv) Object.assign(modelPayload, collected.sv);
+  _pendingPayload = {genPayload, modelPayload};
+  confirmPassword();
+}
+
+async function doApply(payload, pwd) {
+  const {genPayload, modelPayload} = payload;
+  const btn = document.getElementById('btn-apply');
+  btn.disabled = true;
+  btn.textContent = '应用中...';
+  try {
+    let ok = true;
+    if (Object.keys(genPayload).length > 0) {
+      const r1 = await fetch('/update-settings', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(Object.assign({}, genPayload, {password: pwd})),
+      });
+      if (!(await r1.json()).ok) ok = false;
+    }
+    if (Object.keys(modelPayload).length > 0) {
+      const r2 = await fetch('/update-model-options', {
+        method: 'POST', headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(Object.assign({}, modelPayload, {password: pwd})),
+      });
+      if (!(await r2.json()).ok) ok = false;
+    }
+    showToast(ok ? '参数已应用，将在下一次迭代生效' : '部分参数应用失败', ok ? 'ok' : 'err');
+  } catch(e) {
+    showToast('请求失败: ' + e.message, 'err');
+  } finally {
+    btn.disabled = false;
+    btn.textContent = '应用参数';
+    _pendingPayload = null;
+  }
+}
+
+function showToast(msg, kind) {
+  // monitor 已有 toast 机制，直接复用
+  addLog(msg, kind === 'err');
+}
+
+loadAll();
+
+
+</script>
+</body>
+</html>

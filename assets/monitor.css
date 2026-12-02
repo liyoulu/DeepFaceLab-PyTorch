@@ -1,0 +1,202 @@
+/* Monitor workspace: a complete height chain and a fitted, uncropped preview. */
+html,body,#app,#viewport{height:100%;min-height:0}
+body{font-family:var(--font);font-weight:var(--w-reg)}
+#app,#viewport{display:flex;flex-direction:column;min-width:0}
+main{display:flex;flex-direction:column;padding:var(--sp-3);gap:var(--sp-3);overflow:hidden;min-height:0}
+#dash{display:grid;grid-template-columns:minmax(0,1fr) 256px;grid-template-areas:"chart stats";gap:var(--sp-3);height:auto;flex:none;min-height:0;padding:var(--sp-3);background:var(--card);border-radius:var(--r-4);contain:paint}
+#stat-card{grid-area:stats;display:grid;grid-template-columns:minmax(0,1fr);gap:var(--sp-2);width:auto;align-self:stretch;flex:none;padding:0 0 0 var(--sp-3);background:transparent;border-radius:0;border-left:1px solid var(--hairline)}
+.activity-panel{grid-area:chart;min-width:0;min-height:0;display:flex;flex-direction:column;gap:var(--sp-2)}
+.activity-head{display:flex;align-items:center;gap:var(--sp-2);min-height:32px}
+.chart-tools{display:flex;align-items:center;gap:var(--sp-2);width:100%;min-width:0;flex-wrap:wrap}
+.activity-body{height:var(--chart-height,168px);min-height:168px;min-width:0;position:relative}
+.card--chart{height:100%;min-height:0}
+#chart-wrap{height:100%;min-height:0;flex:none}
+/* Keep canvas geometry stable while changing the visible pane. */
+#legend{margin-top:0;gap:var(--sp-2)}
+.chart-range{display:flex;gap:var(--sp-1);margin-left:auto;padding:2px;background:var(--inset);border-radius:var(--r-1)}
+.chart-range button{height:var(--hit-bar);padding:0 var(--sp-2);border:0;background:transparent;color:var(--ink-2);border-radius:var(--r-1);white-space:nowrap}
+.chart-range button[aria-pressed=true]{color:var(--ink);background:var(--hover-strong)}
+.chart-mode{height:var(--hit-bar);flex:none;padding:0 var(--sp-2);border:0;background:transparent;color:var(--ink-2);border-radius:var(--r-1);white-space:nowrap}
+.chart-mode[aria-pressed=true]{color:var(--accent-ink);background:var(--accent-fill)}
+.stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:var(--sp-1);padding:0;min-width:0}
+.stat+.stat{border:0}
+.stat__k{font-family:var(--font-num);letter-spacing:0;font-size:var(--fs-1);line-height:1.4;margin:0}
+.stat__v{font-family:var(--font-num);font-size:18px;line-height:1.4;white-space:nowrap;word-break:normal;text-align:right}
+.card--preview{flex:1 1 auto;min-height:0;min-width:0;overflow:hidden;contain:paint}
+.preview-wrap{position:absolute;inset:0;width:auto;overflow:hidden;min-height:0;justify-content:center;align-items:center}
+.preview-img-wrap{flex:none;width:auto;max-width:100%;line-height:0;margin:auto;isolation:isolate}
+#preview-img{display:block;width:100%;height:auto;max-width:none;box-shadow:none;border-radius:0;border:0}
+#lightbox img{border-radius:0}
+#preview-empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:var(--sp-2);flex:1;min-height:0;width:100%;color:var(--ink-2);line-height:1.6;text-align:center}
+#preview-empty[hidden]{display:none}
+#preview-empty-text{font-size:var(--fs-1);line-height:1.6;flex:none}
+.preview-skeleton{position:relative;flex:none;aspect-ratio:5/4;max-width:100%;width:100%;border-radius:var(--r-3);background:var(--inset);overflow:hidden}
+.preview-skeleton::after{content:"";position:absolute;inset:0;background:var(--preview-shimmer);transform:translateX(-100%);animation:preview-shimmer 1.6s linear infinite}
+#preview-retry{flex:none}
+#preview-empty [hidden]{display:none}
+/* 预览等待提示（2026-10-26）：刷新预览只能等训练走到下一个迭代边界才出图，
+   迭代被保存/备份拖慢时可能十几秒。以前这段时间只有图标转圈，看不出在等什么，
+   于是"等一会儿"会被当成卡死。这条提示说出在等什么、已等多久、预估多慢。 */
+#preview-wait{position:absolute;left:50%;top:var(--sp-2);transform:translateX(-50%);z-index:7;display:none;
+  max-width:calc(100% - var(--sp-6));padding:var(--sp-1) var(--sp-3);
+  border:1px solid var(--hairline);border-radius:var(--r-pill);background:var(--inset);color:var(--ink-2);
+  font-family:var(--font);font-size:var(--fs-dense);line-height:1.5;font-variant-numeric:tabular-nums; /*dense*/
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+#preview-wait[data-show="1"]{display:block}
+@keyframes preview-shimmer{to{transform:translateX(100%)}}
+.terminal-card{height:100%;width:100%;min-width:0;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:var(--sp-2)}
+.terminal-card pre{font:var(--w-reg) var(--fs-1)/1.65 var(--font-log);white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;color:var(--ink);flex:1 1 auto;min-height:64px;overflow:auto;margin:0}
+.terminal-card p,.terminal-card output{font-size:var(--fs-1);line-height:1.55;color:var(--ink-2);overflow-wrap:anywhere;padding-right:var(--sp-3)}
+#terminal-status{flex:none;margin:0;font-family:var(--font-log)}
+/* 保存/退出进度条（2026-10-26）：退出训练要写 2–3 GB，训练侧只打一行 \r，终端来不及显示，
+   以前用户看到的就是"点了退出就直接断线"。进度来自模型目录里 .tmp 的写入量
+   （WebUI/save_progress.py），不是估算动画。 */
+.save-progress{display:none;flex:none;align-items:center;gap:var(--sp-2);padding:0 var(--sp-1) var(--sp-1)}
+.save-progress[data-show="1"]{display:flex}
+.save-progress__track{position:relative;flex:1 1 auto;height:4px;border-radius:var(--r-pill);background:var(--hover);overflow:hidden}
+.save-progress__fill{position:absolute;left:0;top:0;bottom:0;width:0;border-radius:var(--r-pill);background:var(--accent);transition:width .4s var(--ease-out)}
+.save-progress__fill[data-indeterminate="1"]{width:100%;opacity:.5;animation:save-breathe 1.3s ease-in-out infinite}
+.save-progress__text{flex:none;color:var(--ink-2);font-size:var(--fs-dense);line-height:1.4;font-variant-numeric:tabular-nums} /*dense*/
+@keyframes save-breathe{0%,100%{opacity:.22}50%{opacity:.65}}
+@media(prefers-reduced-motion:reduce){.save-progress__fill{transition:none}
+  .save-progress__fill[data-indeterminate="1"]{animation:none}}
+/* 终端空态：提示居中（水平 + 垂直），pre 让位 */
+.terminal-card.is-empty{justify-content:center;align-items:center;text-align:center;padding:var(--sp-3)}
+.terminal-card.is-empty pre{display:none}
+.terminal-card.is-empty #terminal-status{max-width:42ch;padding-right:0;color:var(--ink-2)}
+
+#runtime-label{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink-2);font-size:var(--fs-1)}
+.leg{border:0;padding:0 var(--sp-1);background:transparent;color:var(--ink-2);font-size:var(--fs-1);min-height:24px;transition:opacity var(--t-hover) var(--ease-out)}
+.leg[aria-pressed=false]{opacity:.45;text-decoration:line-through}
+.leg-dot{width:16px;height:0;border-radius:0;border-top:2px solid currentColor}
+.leg:nth-child(even) .leg-dot{border-top-style:dashed}
+#lightbox{background:var(--scrim)}
+.modal-overlay{background:var(--scrim)}
+.modal-box,#lightbox img{box-shadow:var(--shadow-float)}
+@media(prefers-reduced-motion:no-preference){.activity-tabs button{transition:background var(--t-hover) var(--ease-out),color var(--t-hover) var(--ease-out)}.preview-img-wrap.is-changing{animation:ui-crossfade var(--t-pop) var(--ease-out)}}
+@media(prefers-reduced-motion:reduce){header .bar__btn.is-busy svg{animation:none}.pv-cell,.card__chev{transition:none}}
+@media(prefers-reduced-motion:reduce){.preview-skeleton::after{animation:none;transform:none}}
+
+
+/* Chart stays above a preview-first workspace; the terminal has a bounded column. */
+#chart-panel{position:absolute;inset:0;padding:0}
+.workspace-bottom{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:var(--sp-3);min-height:0;min-width:0;flex:1}
+.card--preview{height:100%;display:flex;flex-direction:column;padding:var(--sp-3);background:var(--card);border-radius:var(--r-4);box-sizing:border-box}
+.preview-content{position:relative;flex:1;min-height:0;min-width:0}
+.preview-toolbar{position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:6;display:flex;flex-direction:column;align-items:center;gap:var(--sp-1);padding:var(--sp-1);border-radius:var(--r-2);background:var(--inset);box-sizing:border-box}
+.preview-content[data-tools=bottom] .preview-toolbar{left:50%;right:auto;top:auto;bottom:0;transform:translateX(-50%);flex-direction:row;flex-wrap:wrap;justify-content:center;width:max-content;max-width:100%}
+.preview-toolbar .bar__btn{width:32px;height:32px;flex:none;padding:0;border:0;background:transparent;color:var(--ink-2);display:flex;align-items:center;justify-content:center;border-radius:var(--r-1);cursor:pointer}
+.preview-toolbar .bar__btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+.preview-toolbar #btn-refresh,.preview-toolbar #btn-undo:not(:disabled){color:var(--accent)}
+.preview-toolbar #btn-trash:hover:not(:disabled),.preview-toolbar #btn-trash-refresh:hover:not(:disabled){color:var(--error)}
+.preview-toolbar .bar__btn[aria-pressed=true]{background:var(--accent-fill);color:var(--accent-ink)}
+.preview-toolbar .bar__btn.is-busy svg{animation:btn-spin 1s linear infinite}
+.pv-box{border-radius:0}
+/* 滑轨贴到卡片右边沿：卡片右侧不留内边距，留白交给 pre 自己的 padding，
+   这样 pre 的border-box 右边缘 = 卡片右边缘，滚动条自然靠边（不用负 margin）。 */
+.terminal-card{padding:var(--sp-3) 0 var(--sp-3) var(--sp-3);background:var(--card);border-radius:var(--r-4);overflow:hidden;box-sizing:border-box}
+.terminal-card pre{font:400 12px/1.65 var(--font-log);min-height:0;white-space:pre-wrap;overflow-wrap:anywhere;
+  padding-right:var(--sp-3);
+  /* ui-kit 里 *{scrollbar-width:thin} 会让 Chromium 改用系统滚动条，
+     连带把 ::-webkit-scrollbar-button 一起废掉（小三角就回来了）。
+     这里显式退回 auto，本元素才重新走上面那套 6px 细滑轨 + 无按钮。 */
+  scrollbar-width:auto;scrollbar-color:auto}
+#terminal-status{font-size:var(--fs-dense);font-family:var(--font-log)}
+.compact-tabs{display:none}
+@media(max-width:759px){
+ main{padding:var(--sp-3);gap:var(--sp-3)}
+ #dash{grid-template-columns:minmax(0,1fr);grid-template-areas:"stats" "chart";gap:var(--sp-2)}
+ #stat-card{padding:0;border-left:0}
+ .stat{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;gap:var(--sp-1)}
+ .activity-head{flex-direction:row;flex-wrap:wrap}
+ .activity-head{align-items:flex-start;flex-direction:column;gap:var(--sp-1)}
+ .chart-tools{margin-left:0;justify-content:flex-start;gap:var(--sp-1)}
+ .chart-range{margin-left:0}.chart-range button{padding:0 var(--sp-1)}
+ .workspace-bottom{grid-template-columns:minmax(0,1fr);grid-template-rows:32px minmax(0,1fr);gap:var(--sp-2)}
+ .compact-tabs{display:flex;gap:var(--sp-1)}
+ .compact-tabs button{padding:0 var(--sp-2);border:0;color:var(--ink-2);background:transparent}
+ .compact-tabs button[aria-selected=true]{background:var(--hover-strong);color:var(--ink)}
+ .workspace-bottom[data-pane=preview] #terminal-card,.workspace-bottom[data-pane=terminal] .card--preview{display:none}
+ .stat__v{font-size:var(--fs-1)}header{padding:0 var(--sp-2)}
+}
+@media(prefers-reduced-motion:reduce){.preview-toolbar .bar__btn.is-busy svg{animation:none}}
+
+#stat-card{grid-template-columns:repeat(2,minmax(0,1fr));grid-template-rows:repeat(4,minmax(0,1fr));gap:var(--sp-2) var(--sp-4)}
+#loss-rate-stat{display:contents}
+.stat--iter{grid-area:1/1}.stat--speed{grid-area:1/2}.stat--lr{grid-area:2/1/3/2}.stat--stage{grid-area:2/2/3/3}
+.stat--src{grid-area:3/1}.stat--rate-src{grid-area:3/2}.stat--dst{grid-area:4/1}.stat--rate-dst{grid-area:4/2}
+.chart-tools{width:100%;margin-left:0;justify-content:space-between}
+.preview-wrap{padding:0}
+.preview-view-control{position:relative;display:flex;align-items:center;justify-content:center;flex:none;width:32px;height:32px;border-radius:var(--r-1);color:var(--ink-2)}
+.preview-view-control:hover{background:var(--hover);color:var(--ink)}
+.preview-view-control:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.preview-view-control select{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+/* ↑↓ 换类型、←→ 换批次，导航组不使用分隔线。 */
+.preview-nav{position:relative;display:flex;flex-direction:column;gap:2px;flex:none}
+.preview-content[data-tools=bottom] .preview-nav{flex-direction:row}
+.preview-nav .pv-icon-ud{transform:rotate(90deg)}
+.preview-view-control:has(select:disabled){opacity:.4;cursor:default}
+.preview-toolbar{background:var(--inset);box-shadow:none}
+@media(max-width:759px){#stat-card{grid-template-columns:repeat(3,minmax(0,1fr));grid-template-rows:repeat(3,auto);gap:var(--sp-2)}.stat--iter{grid-area:1/1}.stat--speed{grid-area:1/2}.stat--lr{grid-area:1/3}.stat--stage{grid-area:2/3}.stat--src{grid-area:2/1}.stat--rate-src{grid-area:2/2}.stat--dst{grid-area:3/1}.stat--rate-dst{grid-area:3/2}}
+
+@media(min-width:760px){#stat-card{contain:size}}
+
+.preview-img-wrap{position:relative;z-index:4}
+#preview-empty{position:relative;z-index:5}
+
+#terminal-status:empty{display:none}
+
+/* Give enabled toolbar symbols the accent color at rest, not only on hover. */
+/* All four training actions keep their slot from the first HTML paint.
+   Disabled controls have no hover/press feedback or double opacity fade. */
+header .bar__btn{color:var(--accent);background:transparent}
+header .bar__btn--danger{color:var(--error)}
+header .bar__btn:hover:not(:disabled){background:var(--hover);color:var(--ink)}
+header .bar__btn:disabled,header .bar__btn:disabled:hover,header .bar__btn:disabled:active{
+  color:var(--ink-3);background:transparent;opacity:1;cursor:default;transform:none;box-shadow:none
+}
+header .bar__btn:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.preview-toolbar .bar__btn,.preview-toolbar .preview-view-control{color:var(--accent)}
+.preview-toolbar .bar__btn:hover:not(:disabled),.preview-toolbar .preview-view-control:hover:not(:has(select:disabled)){color:var(--ink)}
+.preview-toolbar .bar__btn:disabled{color:var(--ink-3);opacity:.45}
+.stat__k{font-size:var(--fs-dense)}
+@media(max-width:759px){.activity-body{min-height:160px}}
+
+/* Loss chart: quiet chrome, tabular readings, and a separate hover canvas. */
+.chart-context{color:var(--ink-3);font:var(--fs-dense)/1.4 var(--font-num);margin-right:auto;white-space:nowrap}
+.chart-icon{display:flex;align-items:center;justify-content:center;width:var(--hit-bar);height:var(--hit-bar);padding:0;flex:none;background:transparent;border:0;color:var(--accent);border-radius:var(--r-1)}
+.chart-icon:hover{background:var(--hover);color:var(--ink)}
+.chart-icon[aria-expanded=true]{background:var(--hover-strong);color:var(--ink)}
+.chart-icon:focus-visible,.chart-setting-toggle:focus-visible,.chart-range button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+canvas#chart{cursor:crosshair;touch-action:pan-y;outline:none}
+canvas#chart:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;border-radius:var(--r-1)}
+#chart-overlay{position:absolute;inset:0;display:block;pointer-events:none}
+.chart-tooltip{position:absolute;z-index:4;pointer-events:none;padding:var(--sp-3);border-radius:var(--r-2);background:var(--panel);border:1px solid var(--hairline-strong);box-shadow:0 8px 24px var(--shadow-toast);color:var(--ink);max-width:calc(100% - 12px);font:var(--fs-1)/1.5 var(--font-num)}
+.chart-tip-title{font-weight:600}
+.chart-tip-time{color:var(--ink-2);font:var(--fs-dense)/1.5 var(--font);margin-top:var(--sp-1)}
+.chart-tooltip table{border-collapse:collapse;margin-top:var(--sp-2);font-variant-numeric:tabular-nums}
+.chart-tooltip th{color:var(--ink-2);font-weight:400;text-align:left}
+.chart-tooltip td,.chart-tooltip th{padding:0 var(--sp-2) 0 0;white-space:nowrap}
+.chart-tooltip td{text-align:right;color:var(--ink)}
+.chart-tooltip .is-nearest td{font-weight:600}
+.chart-tooltip th:last-child,.chart-tooltip td:last-child{padding-right:0}
+.chart-settings{position:fixed;z-index:1300;width:280px;max-width:calc(100vw - 16px);max-height:calc(100dvh - 16px);overflow:auto;padding:var(--sp-3);border:1px solid var(--hairline-strong);border-radius:var(--r-3);background:var(--panel);color:var(--ink);box-shadow:0 12px 36px var(--shadow-toast);animation:chart-pop .14s var(--ease-out)}
+.chart-setting{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-3);min-height:36px;font-size:var(--fs-1);color:var(--ink)}
+.chart-setting select{min-width:120px;max-width:160px;height:28px;padding:0 var(--sp-2);border:1px solid var(--hairline);border-radius:var(--r-1);font:var(--fs-1)/1.4 var(--font);background:var(--inset);color:var(--ink)}
+.chart-setting input{width:16px;height:16px;accent-color:var(--accent);cursor:pointer}
+.chart-setting-note{color:var(--ink-2);font:var(--fs-dense)/1.6 var(--font);margin:var(--sp-1) 0 var(--sp-2)}
+.chart-setting-toggle{width:100%;min-height:32px;border:0;background:transparent;text-align:left;color:var(--ink);padding:var(--sp-1) var(--sp-2);margin-top:var(--sp-1);font-size:var(--fs-1)}
+.chart-setting-toggle[aria-pressed=true]{background:var(--accent-soft);color:var(--accent)}
+.chart-clipped{position:absolute;top:var(--sp-1);left:68px;font-size:var(--fs-dense);color:var(--accent);background:var(--panel);border:1px solid var(--hairline);border-radius:var(--r-pill);padding:var(--sp-1) var(--sp-2);z-index:5}
+.chart-backdrop{position:fixed;inset:0;width:100%;height:100%;border:0;border-radius:0;background:var(--shadow-float);backdrop-filter:blur(4px);z-index:1000}
+body.chart-expanded #dash{position:fixed;inset:64px var(--sp-4) var(--sp-4);height:auto;display:flex;z-index:1100;box-shadow:0 16px 48px var(--shadow-toast)}
+body.chart-expanded #stat-card{display:none}
+body.chart-expanded .activity-panel{width:100%;height:100%}
+body.chart-expanded .activity-body{flex:1;height:auto;min-height:0}
+body.chart-expanded .activity-head{flex:none}
+.leg-dot{height:0;width:18px;border-top:2px solid currentColor;border-radius:0}
+.leg-dot--dashed{border-top-style:dashed}
+.chart-settings[hidden],.chart-tooltip[hidden],.chart-backdrop[hidden],.chart-clipped[hidden],#chart-latest[hidden],#chart-restore[hidden]{display:none}
+@keyframes chart-pop{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.chart-settings{animation:none}}
+@media(max-width:759px){.chart-context{display:none}.chart-tools{gap:var(--sp-1)}.chart-range{margin-left:auto}}

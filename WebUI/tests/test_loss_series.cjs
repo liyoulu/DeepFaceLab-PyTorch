@@ -1,0 +1,26 @@
+const assert=require('node:assert/strict');
+const series=require('../../assets/loss-series.js');
+const history=Array.from({length:10000},(_,i)=>[.3+(i%2?.05:-.05)]);
+history[5000]=[4];
+const raw=series(history,0,0,9999,400);
+assert(raw.length<=1600,'pixel aggregation should bound rendering cost');
+assert.equal(Math.max(...raw.map(point=>point.value)),4,'aggregation must retain spikes');
+raw.forEach(point=>assert.equal(point.value,history[point.index][0],'rendered values must remain original'));
+assert(raw.every((point,index)=>!index||point.index>raw[index-1].index),'extrema must retain temporal order');
+const domain=series.domain([[.23,.4],[.25,.5],[.27,.6]],new Set([1]));
+assert(domain.min>.2&&domain.max<.3,'Y axis should fit visible losses without forcing zero');
+assert.deepEqual(series.domain([[.3]],new Set([0])),{min:0,max:1});
+assert(series.domain([[.3],[.3]],new Set()).max>.3,'constant data needs a nonzero range');
+const smooth=series(history,0,0,9999,400,true);
+assert(smooth.length<=400,'smooth rendering should aggregate by pixel budget');
+assert.equal(Math.max(...smooth.map(point=>point.max)),4,'wave band must retain original spikes');
+assert.equal(Math.min(...smooth.map(point=>point.min)),.25,'wave band must retain original minima');
+assert(Math.max(...smooth.map(point=>point.value))<4,'EMA should soften isolated spikes');
+const step=series([[0],[1],[1]],0,0,2,100,true);
+assert.equal(step[1].value,.125,'15-point EMA uses alpha 2 / 16');
+assert.equal(step[2].value,.234375);
+const zoom=series(history,0,500,700,500,true);
+const warm=series(history,0,380,700,500,true).slice(120);
+assert(zoom.every((point,i)=>point.index===warm[i].index&&Math.abs(point.value-warm[i].value)<1e-7),
+       '120-point warm-up should converge to the preceding trend within numerical tolerance');
+console.log('Loss series: raw values, spikes, EMA15, wave band, zoom and adaptive Y range passed');

@@ -1,0 +1,1183 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>MergeStudio 界面改造 · 四个改动面，都可以点</title>
+<style>
+:root{
+  --page:#050505;--card:#121212;--inset:#1c1c1e;--panel:#1f1f23;
+  --ink:#fff;--ink2:#8e8e93;--ink3:#929298;
+  --hair:rgba(255,255,255,.10);--hair2:rgba(255,255,255,.22);
+  --hover:rgba(255,255,255,.08);--fill:rgba(255,255,255,.07);
+  --accent:#0a84ff;--accent-soft:rgba(10,132,255,.14);--accent-line:rgba(10,132,255,.55);--accent-fill:#0066cc;
+  --caution:#ff9f0a;--caution-soft:rgba(255,159,10,.14);
+  --ok:#30d158;--ok-soft:rgba(48,209,88,.14);
+  --err:#ff3b30;--err-soft:rgba(255,59,48,.14);
+  --r1:6px;--r2:10px;--r3:14px;--r4:18px;
+  --mono:ui-monospace,"SF Mono",Menlo,Consolas,"Courier New",monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink)}
+body{font:14px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;padding:26px 22px 60px}
+h1,h2,h3,p{margin:0}
+a{color:var(--accent);text-decoration:none}
+code{font:12px/1 var(--mono);background:var(--fill);padding:1px 5px;border-radius:4px;color:#cfe3ff}
+.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+.muted{color:var(--ink2)}
+.small{font-size:12px}
+kbd{font:11px/1 var(--mono);border:1px solid var(--hair2);border-bottom-width:2px;border-radius:4px;padding:1px 4px;color:var(--ink2)}
+
+/* ---------- 页头 ---------- */
+.top{display:flex;gap:26px;align-items:flex-end;justify-content:space-between;flex-wrap:wrap;max-width:1420px;margin:0 auto 18px}
+.eyebrow{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--ink3)}
+.top h1{font-size:22px;letter-spacing:-.01em;margin:4px 0 6px}
+.lead{color:var(--ink2);font-size:13.5px;max-width:760px}
+.lead b{color:var(--ink);font-weight:600}
+.scenes{display:flex;gap:6px;padding:4px;background:var(--card);border:1px solid var(--hair);border-radius:12px}
+.scenes button{font:inherit;font-size:12.5px;padding:7px 12px;border:0;border-radius:8px;background:transparent;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.scenes button:hover{color:var(--ink);background:var(--hover)}
+.scenes button[aria-selected="true"]{background:rgba(255,255,255,.13);color:var(--ink)}
+main{max-width:1420px;margin:0 auto}
+.scene{display:none}
+.scene.on{display:block}
+
+/* ---------- 状态条 / 控制 ---------- */
+.rail{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.rail__label{font-size:11px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin-right:4px}
+.rail button{font:inherit;font-size:12px;padding:5px 10px;border-radius:999px;border:1px solid var(--hair);background:var(--card);color:var(--ink2);cursor:pointer}
+.rail button:hover{border-color:var(--hair2);color:var(--ink)}
+.rail button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-line);color:#9fcbff}
+.rail .sp{flex:1}
+.btn{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:var(--r1);border:1px solid var(--hair);background:var(--inset);color:var(--ink);cursor:pointer;display:inline-flex;align-items:center;gap:6px;line-height:1.2;white-space:nowrap}
+.btn:hover{background:#2a2a2d}
+.btn--primary{background:var(--accent-fill);border-color:transparent;color:#fff}
+.btn--primary:hover{background:#075bb4}
+.btn--quiet{background:transparent;color:var(--ink2);border-color:transparent}
+.btn--quiet:hover{background:var(--hover);color:var(--ink)}
+.btn[disabled]{opacity:.42;cursor:default}
+.btn[disabled]:hover{background:var(--inset)}
+.seg{display:inline-flex;padding:2px;background:var(--fill);border-radius:7px;gap:2px}
+.seg button{font:inherit;font-size:12px;padding:3px 10px;border:0;border-radius:5px;background:transparent;color:var(--ink2);cursor:pointer;white-space:nowrap}
+.seg button[aria-selected="true"],.seg button.on{background:rgba(255,255,255,.15);color:#fff}
+.chip{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;padding:2px 8px;border-radius:999px;background:var(--fill);color:var(--ink2)}
+.chip--ok{background:var(--ok-soft);color:#7ee2a0}
+.chip--warn{background:var(--caution-soft);color:#ffc46b}
+.chip--acc{background:var(--accent-soft);color:#9fcbff}
+.chip--err{background:var(--err-soft);color:#ff9b95}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ink3);flex:none}
+.dot--ok{background:var(--ok)}.dot--warn{background:var(--caution)}.dot--err{background:var(--err)}.dot--acc{background:var(--accent)}
+
+/* ---------- 应用窗口骨架 ---------- */
+.app{background:var(--page);border:1px solid var(--hair);border-radius:var(--r2);overflow:hidden;display:flex;flex-direction:column;position:relative;color:var(--ink);font-size:13px}
+.app__bar{height:42px;display:flex;align-items:center;gap:10px;padding:0 12px;background:rgba(18,18,18,.8);border-bottom:1px solid var(--hair);flex:none}
+.app__name{font-size:12.5px;color:var(--ink);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.app__name span{color:var(--ink3);margin-left:6px;font-size:11.5px}
+.app__bar .sp{flex:1}
+.app__body{display:flex;min-height:0;height:540px}
+.app__side{width:184px;flex:none;background:var(--panel);border-right:1px solid var(--hair);padding:10px 8px;display:flex;flex-direction:column;gap:2px;overflow:hidden}
+.app__center{flex:1;min-width:0;display:flex;flex-direction:column;background:#0a0a0b}
+.app__insp{width:286px;flex:none;background:var(--panel);border-left:1px solid var(--hair);padding:12px;overflow:hidden;display:flex;flex-direction:column;gap:9px}
+.kicker{font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink3);margin:6px 6px 3px}
+.row{height:27px;display:flex;align-items:center;gap:7px;padding:0 7px;border-radius:5px;font-size:12px;color:var(--ink2);cursor:pointer;white-space:nowrap;overflow:hidden}
+.row:hover{background:var(--hover);color:var(--ink)}
+.row.sel{background:rgba(255,255,255,.11);color:var(--ink)}
+.row .tag{margin-left:auto;font-size:10.5px;color:var(--ink3)}
+
+/* ---------- 预览 ---------- */
+.previews{flex:1;min-height:0;display:flex;gap:6px;padding:8px}
+.pane{position:relative;flex:1;min-width:0;border-radius:8px;overflow:hidden;background:#090a0c;border:1px solid var(--hair);display:flex;align-items:center;justify-content:center}
+.pane--focus{box-shadow:0 0 0 1px var(--accent-line)}
+.pane__tag{position:absolute;left:8px;top:8px;z-index:3;font-size:11px;padding:2px 7px;border-radius:5px;background:rgba(0,0,0,.6);color:#dfe6f2;border:1px solid rgba(255,255,255,.08)}
+.pane__info{position:absolute;right:8px;bottom:8px;z-index:3;font-size:10.5px;color:#b9c3d1;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px}
+.shot{position:absolute;inset:0;background:radial-gradient(125% 95% at 50% 22%,#273d57 0%,#16243a 45%,#0a111c 100%);overflow:hidden}
+.shot:after{content:"";position:absolute;left:0;right:0;bottom:0;height:34%;background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.09))}
+.person{position:absolute;bottom:-6%;width:30%;aspect-ratio:3/4;border-radius:46% 46% 26% 26%;background:linear-gradient(180deg,#93a1b3,#5b6879 62%,#3f4a58);opacity:.92}
+.person--a{left:36%}
+.person--b{left:63%;width:27%}
+.person .eye{position:absolute;top:38%;left:24%;width:16%;height:6%;border-radius:50%;background:#1b2735;box-shadow:130% 0 0 #1b2735,0 0 0 0 #1b2735}
+.shot--swapped .person{background:linear-gradient(180deg,#a9b6c6,#6b7889 62%,#46525f)}
+.shot--warm{background:radial-gradient(125% 95% at 50% 22%,#3a2f24 0%,#241d18 46%,#0d0b09 100%)}
+.person--bad{border:2px solid var(--err)}
+.badmark{position:absolute;font-size:10px;color:#ff9b95;background:rgba(0,0,0,.6);border:1px solid var(--err);border-radius:4px;padding:1px 5px}
+
+/* 人脸框：挂在人身上，跟着人走 */
+.fbox{position:absolute;left:11%;top:3%;width:78%;aspect-ratio:4/5;border:1.5px solid var(--accent);border-radius:8px;cursor:pointer;z-index:4;display:none;transition:background .12s}
+.fbox:hover{background:rgba(10,132,255,.18);box-shadow:0 0 0 2px rgba(10,132,255,.3)}
+.fbox b{position:absolute;top:-15px;left:-1px;font-size:10px;font-weight:600;padding:0 4px;border-radius:3px;background:var(--accent);color:#fff}
+.fbox--det{border-color:#4aa3ff}
+.fbox--det b{background:#4aa3ff}
+#app1.faces .fbox{display:block}
+#app1.faces-multi .fbox--b{display:block}
+
+/* 载入 / 失败遮罩 */
+.overlay{position:absolute;inset:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:rgba(6,7,9,.82)}
+.overlay__row{display:flex;align-items:center;gap:10px;max-width:92%;text-align:left}
+.spinner{width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.22);border-top-color:var(--accent);animation:spin .9s linear infinite;flex:none}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.spinner{animation:none}}
+
+/* 确认主角：贴在预览下沿，独占一行，不被裁掉 */
+.confirmstrip{display:flex;align-items:center;gap:10px;margin:0 8px 8px;padding:8px 12px;border-radius:10px;background:rgba(24,24,26,.96);border:1px solid var(--hair2);box-shadow:0 10px 24px rgba(0,0,0,.4)}
+.confirmstrip b{font-size:12.5px;font-weight:600}
+
+/* ---------- 时间轴 ---------- */
+.tl{flex:none;border-top:1px solid var(--hair);padding:6px 10px 10px;background:#0c0c0e}
+.tl__bar{display:flex;align-items:center;gap:8px;height:30px;font-size:11.5px;color:var(--ink2)}
+.tl__ruler{position:relative;height:13px;font-size:9.5px;color:var(--ink3);font-family:var(--mono)}
+.tl__ruler span{position:absolute;top:0;transform:translateX(-50%)}
+.tl__track{position:relative;height:40px;background:var(--inset);border-radius:var(--r1);overflow:hidden}
+.clip{position:absolute;top:4px;bottom:4px;border-radius:4px;background:rgba(10,132,255,.14);border:1px solid rgba(255,255,255,.07);font-size:9.5px;color:#9fb0c8;padding:1px 4px;overflow:hidden;cursor:pointer}
+.clip:hover{background:rgba(10,132,255,.2)}
+.clip.sel{background:var(--accent-soft);box-shadow:inset 0 0 0 1.4px var(--accent);color:#cfe3ff}
+.clip--bad{background:rgba(255,159,10,.12)}
+.issue{position:absolute;top:0;width:7px;height:5px;border-radius:0 0 3px 3px;background:var(--caution);cursor:pointer;z-index:5}
+.issue:hover{height:8px}
+.issue.cur{background:#fff;box-shadow:0 0 0 1.5px var(--caution)}
+.issue--err{background:var(--err)}
+.playhead{position:absolute;top:-7px;bottom:-7px;width:1.5px;background:#fff;z-index:6;pointer-events:none;box-shadow:0 0 0 1px rgba(0,0,0,.4)}
+.playhead:before{content:"";position:absolute;top:-1px;left:-3px;width:8px;height:5px;background:#fff;border-radius:2px 2px 0 0}
+.tl__legend{display:flex;gap:12px;flex-wrap:wrap;font-size:10.5px;color:var(--ink3);margin-top:6px}
+.tl__legend i{display:inline-block;width:7px;height:5px;border-radius:0 0 2px 2px;margin-right:4px;vertical-align:middle}
+
+/* ---------- 检查器 ---------- */
+.insp-h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:600}
+.insp-h .sp{flex:1}
+.card{background:var(--card);border:1px solid var(--hair);border-radius:8px;padding:9px 10px;display:flex;flex-direction:column;gap:7px}
+.card--flat{background:transparent;padding:0;border:0}
+.field{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ink2)}
+.field .inp{flex:1;height:26px;border-radius:5px;background:var(--inset);border:1px solid var(--hair);display:flex;align-items:center;padding:0 7px;font-family:var(--mono);font-size:11.5px;color:var(--ink)}
+.rev-item{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:6px;font-size:12px;color:var(--ink2);cursor:pointer;text-align:left;background:transparent;border:0;width:100%}
+.rev-item:hover{background:var(--hover);color:var(--ink)}
+.rev-item.cur{background:var(--accent-soft);color:var(--ink);box-shadow:inset 0 0 0 1px var(--accent-line)}
+.rev-item .t{margin-left:auto;font-family:var(--mono);font-size:10.5px;color:var(--ink3)}
+.rev-dot{width:7px;height:7px;border-radius:50%;flex:none;background:var(--caution)}
+.rev-dot--err{background:var(--err)}.rev-dot--ok{background:var(--ok)}
+.scanbar{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:7px;background:var(--card);border:1px solid var(--hair);font-size:11.5px;color:var(--ink2)}
+.ring{width:13px;height:13px;border-radius:50%;border:2px solid rgba(255,255,255,.2);border-top-color:var(--accent);animation:spin 1.2s linear infinite;flex:none}
+
+/* ---------- 修复对话框 ---------- */
+.dialog{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:min(560px,calc(100% - 40px));background:rgba(28,28,30,.98);border:1px solid var(--hair2);border-radius:var(--r3);box-shadow:0 18px 40px rgba(0,0,0,.55);z-index:20;overflow:hidden}
+.dialog__head{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--hair)}
+.dialog__head b{font-size:12.5px}
+.dialog__head .sp{flex:1}
+.dialog__body{padding:10px 12px;display:flex;flex-direction:column;gap:8px;max-height:260px;overflow:auto}
+.dialog__foot{display:flex;align-items:center;gap:7px;padding:9px 12px;border-top:1px solid var(--hair);background:rgba(255,255,255,.02)}
+.dialog__foot .sp{flex:1}
+.dialog__range{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--ink2)}
+.bar{height:6px;border-radius:3px;background:var(--fill);overflow:hidden;display:flex}
+.bar i{display:block;height:100%}
+.frames{display:grid;grid-template-columns:repeat(20,1fr);gap:2px}
+.frames i{height:7px;border-radius:1.5px;background:var(--fill)}
+.frames i.ok{background:rgba(48,209,88,.65)}
+.frames i.warn{background:var(--caution)}
+.frames i.cur{outline:1.5px solid #fff;outline-offset:1px}
+
+/* ---------- 导出设置 ---------- */
+.layer{position:absolute;inset:0;z-index:30;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:20px}
+.sheet{width:min(430px,100%);background:var(--card);border:1px solid var(--hair2);border-radius:var(--r3);box-shadow:0 20px 50px rgba(0,0,0,.6);overflow:hidden;display:flex;flex-direction:column}
+.sheet__head{display:flex;align-items:center;padding:11px 14px;border-bottom:1px solid var(--hair);font-size:13px;font-weight:600}
+.sheet__head .sp{flex:1}
+.sheet__body{padding:12px 14px;display:flex;flex-direction:column;gap:9px}
+.sheet__foot{display:flex;align-items:center;gap:8px;padding:11px 14px;border-top:1px solid var(--hair)}
+.sheet__foot .sp{flex:1}
+.blocker{display:flex;align-items:flex-start;gap:8px;padding:8px 9px;border-radius:7px;background:var(--caution-soft);border:1px solid rgba(255,159,10,.28)}
+.blocker b{font-size:12.5px;font-weight:600;display:block}
+.blocker .muted{font-size:11.5px}
+.blocker .btn{margin-left:auto;align-self:center}
+.okline{font-size:12.5px;color:#7ee2a0;display:flex;align-items:center;gap:7px;padding:8px 9px;border-radius:7px;background:var(--ok-soft)}
+
+/* ---------- 说明区 ---------- */
+.notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px;margin-top:14px}
+.note{background:var(--card);border:1px solid var(--hair);border-radius:var(--r2);padding:12px 14px}
+.note h3{font-size:12.5px;font-weight:600;margin:0 0 8px;display:flex;align-items:center;gap:7px}
+.note ol,.note ul{margin:0;padding-left:20px;font-size:12.5px;color:var(--ink2);line-height:1.65}
+.note li{margin:2px 0}
+.note li b{color:var(--ink);font-weight:600}
+.note--warn{border-color:rgba(255,159,10,.32)}
+.tagnew{display:inline-block;font:600 9.5px/15px var(--mono);letter-spacing:.06em;padding:0 5px;border-radius:3px;background:var(--accent);color:#fff;vertical-align:1px;margin-left:6px}
+
+/* ---------- 工具栏实验 ---------- */
+.tbwrap{background:var(--card);border:1px solid var(--hair);border-radius:var(--r2);padding:14px;display:flex;flex-direction:column;gap:12px}
+.tbrow{display:flex;align-items:center;gap:6px;padding:6px 8px;background:rgba(18,18,18,.8);border:1px solid var(--hair);border-radius:8px;overflow:hidden}
+.tbrow .sp{flex:1}
+.tb{width:30px;height:28px;border-radius:6px;border:1px solid transparent;background:transparent;color:var(--ink2);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;flex:none;position:relative}
+.tb:hover{background:var(--hover);color:var(--ink)}
+.tb.on{background:var(--accent-soft);color:#9fcbff;border-color:var(--accent-line)}
+.tb svg{width:15px;height:15px}
+.tb--wide{width:auto;padding:0 9px;gap:6px;font-size:12px}
+.tb__count{position:absolute;top:-3px;right:-3px;min-width:13px;height:13px;border-radius:7px;background:var(--accent);color:#fff;font:600 9px/13px var(--mono);text-align:center;padding:0 3px}
+.tb__time{font-family:var(--mono);font-size:11.5px;color:var(--ink);padding:0 7px;height:28px;display:inline-flex;align-items:center;border-radius:6px;cursor:pointer;border:1px solid transparent}
+.tb__time:hover{background:var(--hover)}
+.tb__time.edit{background:var(--inset);border-color:var(--accent-line)}
+.popover{position:absolute;z-index:40;background:rgba(44,44,46,.97);border:1px solid var(--hair2);border-radius:var(--r2);box-shadow:0 16px 32px rgba(0,0,0,.45);padding:5px;min-width:196px;font-size:12.5px}
+.popover button{display:flex;align-items:center;gap:8px;width:100%;padding:6px 8px;border:0;border-radius:5px;background:transparent;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.popover button:hover{background:rgba(255,255,255,.12)}
+.popover kbd{margin-left:auto}
+.popover .sep{height:1px;background:var(--hair);margin:4px 2px}
+.tbslot{position:relative;display:flex;gap:6px;align-items:center;flex:none}
+.tbsec{display:flex;gap:4px;align-items:center;flex:none;padding-right:6px;border-right:1px solid var(--hair);margin-right:2px}
+.tbsec:last-of-type{border-right:0}
+/* 按宽度收纳：先收低频剪辑动作，再收帧号与全片，最后收段落跳转与缩放 */
+.tbframe{font:11px/28px var(--mono);color:var(--ink2);padding:0 4px}
+#s4-stage[data-w="mid"] [data-g="a"],
+#s4-stage[data-w="narrow"] [data-g="a"],
+#s4-stage[data-w="xnarrow"] [data-g="a"]{display:none!important}
+#s4-stage[data-w="narrow"] [data-g="c"],
+#s4-stage[data-w="xnarrow"] [data-g="c"]{display:none!important}
+#s4-stage[data-w="narrow"] [data-g="f"],
+#s4-stage[data-w="xnarrow"] [data-g="f"]{display:none!important}
+#s4-stage[data-w="xnarrow"] [data-g="d"],
+#s4-stage[data-w="xnarrow"] [data-g="e"]{display:none!important}
+.widthctl{display:flex;align-items:center;gap:10px;font-size:12px;color:var(--ink2)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:2px;background:var(--fill);outline:0;width:min(420px,46vw)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;border-radius:50%;background:#fff;box-shadow:0 1px 4px rgba(0,0,0,.5);cursor:pointer}
+.compare{display:grid;grid-template-columns:72px 1fr;gap:8px;align-items:center;font-size:11.5px;color:var(--ink3)}
+.compare .old{opacity:.72}
+
+/* ---------- 页尾验收 ---------- */
+.checklist{margin-top:26px;display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+details.note summary{cursor:pointer;font-size:12.5px;font-weight:600;list-style:none}
+details.note summary::-webkit-details-marker{display:none}
+details.note summary:before{content:"▸";color:var(--ink3);margin-right:6px;display:inline-block;transition:transform .15s}
+details.note[open] summary:before{transform:rotate(90deg)}
+details.note[open] summary{margin-bottom:8px}
+.toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:200;background:rgba(44,44,46,.97);border:1px solid var(--hair2);border-radius:999px;padding:8px 16px;font-size:12.5px;box-shadow:0 10px 26px rgba(0,0,0,.5)}
+.foot{max-width:1420px;margin:24px auto 0;font-size:11.5px;color:var(--ink3)}
+[data-tip]{position:relative}
+[data-tip]:hover:after{content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);white-space:nowrap;background:#2c2c2e;color:#fff;font-size:11px;padding:3px 7px;border-radius:5px;border:1px solid var(--hair2);z-index:50;pointer-events:none;box-shadow:0 6px 16px rgba(0,0,0,.4)}
+.hidden{display:none!important}
+[hidden]{display:none!important}
+hr{border:0;border-top:1px solid var(--hair);margin:0}
+</style>
+</head>
+<body>
+
+<header class="top">
+  <div>
+    <div class="eyebrow">MergeStudio · 8002 · 界面改造</div>
+    <h1>四个改动面，先画出来对着看</h1>
+    <p class="lead">按《MergeStudio 界面改造实施方案》画的静态原型：<b>左边是改后的窗口长什么样，下面写着为什么这么改、边界在哪</b>。所有按钮都能点——状态条换场景，人脸框点一下就是确认主角，时间轴标记和审阅清单是连着的。帧号、进度、人脸都是示意，这个页面不连后端。</p>
+    <p class="lead" style="margin-top:7px;font-size:12.5px"><span class="tagnew" style="margin:0 6px 0 0">改</span>标在控件上的，是这次新增或改动的位置；没标的沿用现在的样子。</p>
+  </div>
+  <nav class="scenes" id="scenes" role="tablist" aria-label="改动面">
+    <button data-s="1" role="tab" aria-selected="true">① 主角确认与导出</button>
+    <button data-s="2" role="tab" aria-selected="false">② 标记 → 定位 → 返回</button>
+    <button data-s="3" role="tab" aria-selected="false">③ 修复预案与同帧对比</button>
+    <button data-s="4" role="tab" aria-selected="false">④ 单行工具栏</button>
+  </nav>
+</header>
+
+<main>
+
+<!-- ============================================================ 场景 1 ============================================================ -->
+<section class="scene on" data-scene="1" id="s1">
+  <div class="rail">
+    <span class="rail__label">状态</span>
+    <button data-s1="load" aria-pressed="true">切模型 → 合成窗 loading</button>
+    <button data-s1="multi">首帧到 · 画面里两张脸</button>
+    <button data-s1="single">首帧到 · 只有一张脸</button>
+    <button data-s1="confirmed">已确认主角</button>
+    <button data-s1="fail">失败态</button>
+    <span class="sp"></span>
+    <button class="btn" id="s1-open-export">打开导出设置…</button>
+  </div>
+
+  <div class="app" id="app1">
+    <div class="app__bar">
+      <div class="app__name">身份A_2026.mp4<span>25 fps · 02:13</span></div>
+      <div class="sp"></div>
+      <div class="seg" role="tablist"><button role="tab" aria-selected="true">编辑</button><button role="tab" aria-selected="false">审阅 <span style="color:var(--caution)">2</span></button></div>
+      <button class="btn btn--quiet" style="border:1px solid var(--hair)">参数</button>
+      <button class="btn" id="s1-export" disabled>批量导出</button>
+    </div>
+
+    <div class="app__body">
+      <aside class="app__side">
+        <div class="kicker">模型</div>
+        <div class="row sel"><span class="dot dot--ok"></span>身份A-2<span class="tag">当前</span></div>
+        <div class="row"><span class="dot"></span>身份A-1<span class="tag">同一人</span></div>
+        <div class="row"><span class="dot"></span>Lina</div>
+        <div class="kicker">视频</div>
+        <div class="row sel">身份A_2026.mp4</div>
+        <div class="row">身份A_2026_02.mp4</div>
+        <div style="margin-top:auto;font-size:11px;color:var(--ink3);padding:0 7px;line-height:1.5">换同一个人的模型<br>不丢主角归属</div>
+      </aside>
+
+      <div class="app__center">
+        <div class="previews">
+          <div class="pane" id="s1-pane-src">
+            <div class="pane__tag">原图</div>
+            <div class="shot">
+              <div class="person person--a"><div class="fbox" data-pick="a"></div></div>
+              <div class="person person--b"><div class="fbox fbox--b" data-pick="b"></div></div>
+            </div>
+            <div class="pane__info num">Frame 000120</div>
+          </div>
+
+          <div class="pane">
+            <div class="pane__tag">检测</div>
+            <div class="shot">
+              <div class="person person--a"><div class="fbox fbox--det"><b>0.98</b></div></div>
+              <div class="person person--b"><div class="fbox fbox--det fbox--b"><b>0.93</b></div></div>
+            </div>
+            <div class="pane__info num" id="s1-facenum">1 张脸</div>
+          </div>
+
+          <div class="pane pane--focus">
+            <div class="pane__tag">合成</div>
+            <div class="shot shot--swapped"><div class="person person--a"></div><div class="person person--b"></div></div>
+            <div class="pane__info num">合成 · Frame 000120</div>
+            <div class="overlay" id="s1-loading">
+              <div class="overlay__row"><span class="spinner"></span><div><b>正在加载 身份A-2 模型</b><span class="tagnew">改</span><div class="muted small">从切模型起一直盖到新模型第一帧到达 · 已 1.8 秒</div></div></div>
+              <div class="overlay__row small muted" style="gap:8px"><span>旧请求的结果回来，不会把这个状态清掉</span><button class="btn btn--quiet">取消</button></div>
+            </div>
+            <div class="overlay hidden" id="s1-fail">
+              <div class="overlay__row"><span class="dot dot--err" style="width:9px;height:9px"></span><div><b>合成失败：模型权重读取中断</b><div class="muted small">失败原因写在这里，重试入口也在这一格</div></div></div>
+              <div class="overlay__row"><button class="btn btn--primary">重试</button><button class="btn btn--quiet">换模型</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="confirmstrip hidden" id="s1-bar">
+          <span class="dot dot--acc"></span>
+          <span><b id="s1-bar-text">这次换的是这张脸吗？</b><span class="tagnew">改</span></span>
+          <span class="muted small" id="s1-bar-hint">确认后全片沿用，可撤销</span>
+          <div style="flex:1"></div>
+          <button class="btn btn--quiet" id="s1-bar-no">不是她</button>
+          <button class="btn btn--primary" id="s1-bar-ok">确认主角</button>
+        </div>
+        <div class="confirmstrip hidden" id="s1-chip">
+          <span class="dot dot--ok"></span><span class="small">主角 · 身份A（全片已绑定）</span>
+          <div style="flex:1"></div>
+          <button class="btn btn--quiet small">撤销</button>
+        </div>
+
+        <div class="tl">
+          <div class="tl__bar">
+            <button class="btn btn--quiet" style="font-size:11.5px">⏮</button>
+            <button class="btn btn--quiet" style="font-size:11.5px">◀</button>
+            <button class="btn" style="font-size:11.5px">▶ 播放</button>
+            <button class="btn btn--quiet" style="font-size:11.5px">▶</button>
+            <span class="sp" style="flex:1"></span>
+            <span class="num" style="font-size:11.5px">00:04.80</span>
+          </div>
+          <div class="tl__ruler"><span style="left:0">00:00</span><span style="left:35%">00:47</span><span style="left:64%">01:25</span><span style="left:100%">02:13</span></div>
+          <div class="tl__track">
+            <div class="clip" style="left:0.4%;width:34.4%">剪辑 1</div>
+            <div class="clip" style="left:35.4%;width:28.4%">剪辑 2</div>
+            <div class="clip sel" style="left:64.4%;width:35%">剪辑 3</div>
+            <div class="playhead" style="left:22%"></div>
+          </div>
+        </div>
+      </div>
+
+      <aside class="app__insp">
+        <div class="insp-h">人物<div class="sp"></div><span class="chip" id="s1-primary">主角未确认</span></div>
+        <div class="card" id="s1-primary-card">
+          <div class="field"><span>主角</span><span class="sp" style="flex:1"></span><span class="muted small" id="s1-primary-name">—</span></div>
+          <div class="field"><span>绑定范围</span><span class="sp" style="flex:1"></span><span class="muted small" id="s1-primary-scope">—</span></div>
+          <div class="small muted">首次试换成功后，按钮出现在预览里，不在这里。</div>
+        </div>
+        <div class="kicker" style="margin-top:4px">多人物处理</div>
+        <div class="row"><span class="dot dot--warn"></span>人物 A<span class="tag">2 段</span></div>
+        <div class="row"><span class="dot"></span>人物 B<span class="tag">1 段</span></div>
+        <div class="small muted" style="padding:0 7px">单人流程不必打开这里；换同一个人时，人物归属沿用。</div>
+      </aside>
+    </div>
+
+    <!-- 导出设置 -->
+    <div class="layer hidden" id="s1-export-layer">
+      <div class="sheet" role="dialog" aria-modal="true" aria-label="导出设置">
+        <div class="sheet__head">导出设置<span class="tagnew">改</span><div class="sp"></div><button class="btn btn--quiet" id="s1-export-close">✕</button></div>
+        <div class="sheet__body">
+          <p class="small muted" style="margin:0">开始前列出阻塞原因和入口；全清就只剩「开始导出」。</p>
+          <div id="s1-blockers" style="display:flex;flex-direction:column;gap:8px"></div>
+          <div class="field"><span>输出</span><div class="inp">身份A_2026_result.mp4</div></div>
+          <div class="small muted">后端保留同一套预检；前端放行后状态又变了（比如清单冒出新项），这里仍然会写出原因。</div>
+        </div>
+        <div class="sheet__foot">
+          <button class="btn btn--quiet" id="s1-export-reset">重来</button>
+          <div class="sp"></div>
+          <button class="btn btn--quiet" id="s1-export-cancel">取消</button>
+          <button class="btn btn--primary" id="s1-start" disabled>开始导出</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>这一段要解决什么</h3>
+      <ol>
+        <li><b>换模型时预览不装死。</b>选中模型立刻在合成窗 loading，一直盖到新模型第一帧到达；旧请求晚回来，不能把新请求的 loading 清掉。</li>
+        <li><b>「确认主角」挪到预览里。</b>首帧试换成功后出现在合成窗下沿：一张脸 → 一键；多张脸 → 在原片上点。绑定写进现有项目人物数据，可撤销，重开项目沿用。</li>
+        <li><b>导出前先说人话。</b>列出「主角未确认 / 扫描未完 / 还有待审」，每条带一个能走到的入口；全清直接开跑。</li>
+      </ol>
+    </div>
+    <div class="note">
+      <h3>边界（不做的事）</h3>
+      <ul>
+        <li>普通单人视频，全程不需要打开「多人物处理」。</li>
+        <li>也不需要先看一眼空的「审阅」页。</li>
+        <li>「多人物处理」只做分配；主角确认只从预览完成。</li>
+        <li>失败不弹 toast 了事：原因和重试都在合成窗这一格里。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 场景 2 ============================================================ -->
+<section class="scene" data-scene="2" id="s2">
+  <div class="rail">
+    <span class="rail__label">状态</span>
+    <button data-s2mode="edit" aria-pressed="true">编辑模式（看标记）</button>
+    <button data-s2mode="review">审阅模式（看清单）</button>
+    <span class="sp"></span>
+    <button data-s2="empty" aria-pressed="false">清单为空</button>
+    <button data-s2="fix">打开修复面板 → 看返回…</button>
+  </div>
+
+  <div class="app" id="app2" data-mode="edit">
+    <div class="app__bar">
+      <div class="app__name">身份A_2026.mp4<span>25 fps · 02:13</span></div>
+      <div class="sp"></div>
+      <div class="seg" role="tablist" id="s2-mode">
+        <button role="tab" data-s2mode="edit" aria-selected="true">编辑</button>
+        <button role="tab" data-s2mode="review" aria-selected="false">审阅 <span style="color:var(--caution)">4</span></button>
+      </div>
+      <button class="btn" style="border:1px solid var(--hair)">批量导出</button>
+    </div>
+
+    <div class="app__body">
+      <aside class="app__side">
+        <div class="kicker">模型</div>
+        <div class="row sel"><span class="dot dot--ok"></span>身份A-2</div>
+        <div class="row"><span class="dot"></span>Lina</div>
+        <div class="kicker">素材</div>
+        <div class="row sel">身份A_2026.mp4<span class="tag">2 次</span></div>
+        <div class="row">身份A_2026_02.mp4</div>
+        <div class="small muted" style="padding:6px 7px;line-height:1.5">同一素材出现两次时，<br>定位按<b style="color:var(--ink)">剪辑实例</b>走，<br>不跳回第一次出现的位置。</div>
+      </aside>
+
+      <div class="app__center">
+        <div class="previews">
+          <div class="pane"><div class="pane__tag">原图</div><div class="shot"><div class="person person--a"></div></div><div class="pane__info num">Frame 24160</div></div>
+          <div class="pane"><div class="pane__tag">检测</div><div class="shot"><div class="person person--a"></div></div><div class="pane__info num">1 张脸</div></div>
+          <div class="pane pane--focus"><div class="pane__tag">合成</div><div class="shot shot--swapped"><div class="person person--a"></div></div>
+            <div class="pane__info num" id="s2-caption">成片 01:44.4 · 剪辑 3 · 已定位预览</div>
+          </div>
+        </div>
+
+        <div class="tl" id="s2-tl">
+          <div class="tl__bar">
+            <button class="btn btn--quiet" style="font-size:11.5px">⏮</button>
+            <button class="btn btn--quiet" style="font-size:11.5px">◀</button>
+            <button class="btn" style="font-size:11.5px">▶ 播放</button>
+            <button class="btn btn--quiet" style="font-size:11.5px">▶</button>
+            <span style="flex:1"></span>
+            <span class="chip chip--acc" id="s2-saved" hidden>返回位置已记录</span>
+            <span class="num" style="font-size:11.5px">01:44.40</span>
+          </div>
+          <div class="tl__ruler"><span style="left:0">00:00</span><span style="left:35%">00:47</span><span style="left:64%">01:25</span><span style="left:100%">02:13</span></div>
+          <div class="tl__track">
+            <div class="clip clip--bad" data-clip="1" style="left:0.4%;width:34.4%">剪辑 1 · 身份A</div>
+            <div class="clip" data-clip="2" style="left:35.4%;width:28.4%">剪辑 2 · 身份A + 路人</div>
+            <div class="clip clip--bad sel" data-clip="3" style="left:64.4%;width:35%">剪辑 3 · 身份A</div>
+            <div class="issue" style="left:12%" data-key="a" data-pos="12" data-clip="1" data-time="00:16.0" data-label="漏换" data-tip="成片 00:16.0 · 漏换（原片 16:04）"></div>
+            <div class="issue" style="left:46%" data-key="b" data-pos="46" data-clip="2" data-time="01:01.2" data-label="身份待定" data-tip="成片 01:01.2 · 身份待定"></div>
+            <div class="issue" style="left:78%" data-key="c" data-pos="78" data-clip="3" data-time="01:44.4" data-label="漏换" data-tip="成片 01:44.4 · 漏换（原片 16:06）"></div>
+            <div class="issue issue--err" style="left:88%" data-key="d" data-pos="88" data-clip="3" data-time="01:57.2" data-label="对齐不可靠" data-tip="成片 01:57.2 · 对齐不可靠"></div>
+            <div class="playhead" id="s2-play" style="left:78%"></div>
+          </div>
+          <div class="tl__legend">
+            <span class="tagnew" style="margin:0 4px 0 0">改</span>
+            <span><i style="background:var(--caution)"></i>待处理</span>
+            <span><i style="background:var(--err)"></i>不可靠（需人工）</span>
+            <span class="muted">标记只贴在主轨上沿，不加轨道高度、不改剪辑、不拦裁切手柄</span>
+          </div>
+        </div>
+      </div>
+
+      <aside class="app__insp">
+        <div id="s2-insp-edit">
+          <div class="insp-h">片段<div class="sp"></div><span class="chip">剪辑 3</span></div>
+          <div class="card">
+            <div class="field"><span>来源</span><span class="sp" style="flex:1"></span><span class="muted small">身份A_2026.mp4</span></div>
+            <div class="field"><span>时长</span><span class="sp" style="flex:1"></span><span class="muted small num">01:24.6</span></div>
+            <div class="field"><span>待处理</span><span class="sp" style="flex:1"></span><span class="chip chip--warn">2 项</span></div>
+          </div>
+          <p class="small muted" style="padding:0 2px">右键片段 / 扳手 / 时间轴标记 / 审阅项，进的是同一个修复面板。</p>
+          <button class="btn" id="s2-fix-open" style="align-self:flex-start">修复选中片段</button>
+        </div>
+
+        <div id="s2-insp-review" class="hidden">
+          <div class="insp-h">审阅<div class="sp"></div><button class="btn btn--quiet small">返回编辑</button></div>
+          <div class="scanbar"><span class="ring"></span><span>无脸扫描 62% · 剩约 3 分钟</span><span style="flex:1"></span><button class="btn btn--quiet small">重试</button></div>
+          <div class="seg" style="align-self:flex-start"><button class="on">待处理 4</button><button>已处理 7</button></div><span class="tagnew">改</span>
+          <div class="card card--flat" id="review-page" style="gap:1px">
+            <button class="rev-item" data-key="a" data-pos="12" data-clip="1" data-time="00:16.0" data-tip="成片 00:16.0 · 漏换（原片 16:04）">
+              <span class="rev-dot"></span>漏换脸<span class="t">00:16.0</span>
+            </button>
+            <button class="rev-item" data-key="b" data-pos="46" data-clip="2" data-time="01:01.2" data-tip="成片 01:01.2 · 身份待定">
+              <span class="rev-dot"></span>身份暂未确认<span class="t">01:01.2</span>
+            </button>
+            <button class="rev-item cur" data-key="c" data-pos="78" data-clip="3" data-time="01:44.4" data-tip="成片 01:44.4 · 漏换（原片 16:06）">
+              <span class="rev-dot"></span>漏换脸<span class="t">01:44.4</span>
+            </button>
+            <button class="rev-item" data-key="d" data-pos="88" data-clip="3" data-time="01:57.2" data-tip="成片 01:57.2 · 对齐不可靠">
+              <span class="rev-dot rev-dot--err"></span>脸框不可靠<span class="t">01:57.2</span>
+            </button>
+            <div id="s2-emptystate" class="hidden" style="padding:18px 8px;text-align:center">
+              <div class="small" style="color:var(--ink)">没有需要审阅的地方</div>
+              <div class="small muted" style="margin-top:4px">扫描已完成 · 自动修复 5 段已归入「已处理」</div>
+            </div>
+          </div>
+          <p class="small muted" style="padding:0 2px">点列表项和时间轴标记是同一个动作：选片段 + 跳到问题帧 + 定位预览。</p>
+        </div>
+      </aside>
+    </div>
+
+    <!-- 返回位置提示 -->
+    <div class="chip chip--ok" id="s2-return" hidden style="position:absolute;left:50%;bottom:76px;transform:translateX(-50%);z-index:25;box-shadow:0 8px 20px rgba(0,0,0,.5)"></div>
+
+    <!-- 修复面板 -->
+    <div class="dialog hidden" id="s2-fix">
+      <div class="dialog__head"><b>修复 · 剪辑 3 · 01:44.4</b><span class="chip chip--warn">漏换脸</span><div class="sp"></div><button class="btn btn--quiet" id="s2-fix-x">✕</button></div>
+      <div class="dialog__body">
+        <div class="dialog__range"><span>范围</span><span class="num">01:44.40 – 01:47.68</span><span class="muted">（该事项在当前剪辑里的有效范围）</span></div>
+        <div class="small muted" id="s2-fix-hint">打开时记下了：项目 / 素材 / 剪辑实例 / 源帧 / 成片帧 / 缩放 / 滚动 / 预览布局。关掉或应用后回到这里。</div>
+        <label class="field small" style="cursor:pointer"><input type="checkbox" id="s2-trimmed"> 模拟：原位置被后来的修剪弄没了</label>
+      </div>
+      <div class="dialog__foot">
+        <button class="btn btn--quiet" id="s2-fix-close">关闭（不提交）</button>
+        <div class="sp"></div>
+        <button class="btn btn--primary" id="s2-fix-apply">应用修复</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>标记只是路标</h3>
+      <ol>
+        <li><b>贴主轨上沿的小刻痕。</b>按成片位置映射；不加轨道高度、不改剪辑、不拦裁切手柄与拖动。</li>
+        <li><b>悬停只说时间/类型。</b>不请求合成，不弹大卡片。</li>
+        <li><b>点一下就是三步。</b>选片段 → 跳到问题帧 → 定位预览，用户只做一次。</li>
+        <li><b>重复素材按剪辑实例。</b>同一素材第二次出现时，停在那一处，不跳回第一次。</li>
+      </ol>
+    </div>
+    <div class="note">
+      <h3>回来还在原地</h3>
+      <ol>
+        <li>修复入口记下：项目、素材、剪辑实例、源帧、成片帧、时间轴缩放与滚动、预览布局与聚焦。</li>
+        <li>应用或关闭后恢复同一处；关闭不提交预案。</li>
+        <li>原位置被修剪掉 → 定位同一剪辑内最近的有效帧；剪辑或项目已经不在了 → 不恢复旧位置，也不假装恢复。</li>
+        <li>审阅页保留「待处理 / 已处理」，扫描状态、失败原因、重试都留在这里；自动修复和确认原画归入「已处理」；空清单明说「没有需要审阅的地方」。</li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 场景 3 ============================================================ -->
+<section class="scene" data-scene="3" id="s3">
+  <div class="rail">
+    <span class="rail__label">状态</span>
+    <button data-s3="idle" aria-pressed="true">待检查</button>
+    <button data-s3="busy">生成预案中</button>
+    <button data-s3="ready">预案就绪</button>
+    <button data-s3="applied">已应用</button>
+    <span class="sp"></span>
+    <button data-s3="expire" aria-pressed="false">预案过期</button>
+  </div>
+
+  <div class="app" id="app3">
+    <div class="app__bar">
+      <div class="app__name">身份A_2026.mp4<span>25 fps · 02:13</span></div>
+      <div class="sp"></div>
+      <div class="seg"><button aria-selected="true">编辑</button><button aria-selected="false">审阅 <span id="s3-badge" style="color:var(--caution)">2</span></button></div>
+      <button class="btn" style="border:1px solid var(--hair)">批量导出</button>
+    </div>
+
+    <div class="app__body">
+      <aside class="app__side">
+        <div class="kicker">当前帧</div>
+        <div class="card" style="gap:5px">
+          <div class="field"><span>源帧</span><span class="sp" style="flex:1"></span><span class="num small">24160</span></div>
+          <div class="field"><span>成片</span><span class="sp" style="flex:1"></span><span class="num small">01:44.4</span></div>
+          <div class="field"><span>剪辑</span><span class="sp" style="flex:1"></span><span class="num small">3</span></div>
+        </div>
+        <div class="kicker">逐帧</div>
+        <div class="field"><button class="btn btn--quiet">‹</button><div class="inp">24160</div><button class="btn btn--quiet">›</button></div>
+        <div class="small muted" style="padding:0 2px">只按需渲染当前帧，不预取整段。</div>
+      </aside>
+
+      <div class="app__center">
+        <div class="previews">
+          <div class="pane">
+            <div class="pane__tag">原图 · 保持原画</div>
+            <div class="shot"><div class="person person--a"></div></div>
+            <div class="pane__info num">同一源帧 24160</div>
+          </div>
+          <div class="pane pane--focus" id="s3-synth" data-ver="before">
+            <div class="pane__tag" id="s3-synthlabel">修复前（当前合成）</div>
+            <div class="shot shot--swapped"><div class="person person--a person--bad"></div>
+              <div class="badmark" style="left:52%;top:30%" id="s3-badmark">脸是别人</div>
+            </div>
+            <div class="pane__info num">合成 · Frame 24160</div>
+            <div class="chip chip--ok hidden" id="s3-fixedchip" style="position:absolute;right:8px;top:8px">已应用</div>
+          </div>
+        </div>
+
+        <div class="tl">
+          <div class="tl__bar">
+            <span class="small muted">版本</span>
+            <div class="seg" id="s3-ver"><button id="s3-ver-before" class="on">修复前</button><button id="s3-ver-after">修复后</button></div><span class="tagnew">改</span>
+            <span class="small muted" style="margin-left:8px">同一源帧 · 同一布局 · 同一缩放与聚焦</span>
+            <span style="flex:1"></span>
+            <button class="btn btn--quiet small">‹ 上一帧</button>
+            <span class="num small" id="s3-framelabel">24160</span>
+            <button class="btn btn--quiet small">下一帧 ›</button>
+          </div>
+          <div class="tl__track" style="height:30px">
+            <div class="clip sel" style="left:0.4%;width:74%">剪辑 3 · 修复范围 01:44.40 – 01:49.00</div>
+            <div class="playhead" style="left:52%"></div>
+          </div>
+          <div class="tl__legend"><span class="muted">预案只叠在当前帧上，用正常合成路径渲染，不落盘。</span></div>
+        </div>
+      </div>
+
+      <aside class="app__insp">
+        <div class="insp-h">修复<span class="tagnew">改</span><div class="sp"></div><span class="chip chip--acc" id="s3-statechip">未生成预案</span></div>
+        <div class="card">
+          <div class="field"><span>范围</span><div class="sp" style="flex:1"></div><span class="num small">01:44.40–01:49.00</span></div>
+          <div class="field"><span>覆盖</span><div class="sp" style="flex:1"></div><span class="small muted">20 帧 · 4.6 秒</span></div>
+        </div>
+        <div class="card">
+          <p class="small" id="s3-idle" style="margin:0">还没有预案。先做一次自动检查。</p>
+          <div class="hidden" id="s3-busy">
+            <div class="small" style="margin-bottom:6px">正在自动检查… <span class="num">12 / 20</span> 帧</div>
+            <div class="bar"><i style="width:60%;background:var(--accent)"></i></div>
+          </div>
+          <div class="hidden" id="s3-ready" style="display:flex;flex-direction:column;gap:7px">
+            <div class="frames" id="s3-frames"></div>
+            <div class="small muted">绿=可修 · 黄=需人工 · 灰=没覆盖。关闭面板不提交预案。</div>
+          </div>
+          <div class="small" id="s3-summary">先做一次自动检查，才知道这段能修多少帧。</div>
+          <div class="bar" id="s3-bar" hidden><i style="width:72%;background:var(--ok)"></i><i style="width:14%;background:var(--caution)"></i><i style="width:14%;background:rgba(255,255,255,.18)"></i></div>
+          <div class="small muted" id="s3-legend" hidden>14 帧可修 · 2 帧需人工 · 4 帧无预案</div>
+          <div class="chip chip--err hidden" id="s3-expired" style="align-self:flex-start">预案已过期（素材或模型改过了）· 需要重新检查</div>
+        </div>
+        <div class="card hidden" id="s3-trouble">
+          <div class="small" style="color:var(--ink)">自动没解决的帧</div>
+          <div class="small muted">两种问题同时存在时，先显示五官校正。</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn btn--quiet small">重新核对人物</button><button class="btn small">手动校正五官</button></div>
+        </div>
+        <details class="card card--flat" style="padding:0">
+          <summary class="small muted" style="cursor:pointer;list-style:none">更多 · 阈值与备用标记器</summary>
+          <div style="display:flex;flex-direction:column;gap:6px;margin-top:8px">
+            <div class="field"><span>人物阈值</span><div class="inp">0.50</div></div>
+            <div class="field"><span>备用标记器</span><div class="inp">3DFAN-4</div></div>
+          </div>
+        </details>
+        <div style="margin-top:auto;display:flex;flex-direction:column;gap:6px">
+          <button class="btn btn--primary" id="s3-analyze">自动检查与修复</button>
+          <button class="btn btn--primary hidden" id="s3-apply">应用修复</button>
+          <button class="btn btn--quiet hidden" id="s3-recheck">重新检查</button>
+          <button class="btn btn--quiet" id="s3-close">关闭（不提交预案）</button>
+        </div>
+      </aside>
+    </div>
+
+
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>一个动作，两种看法</h3>
+      <ol>
+        <li><b>首要按钮只有「自动检查与修复」。</b>先有预案，才有对比；没预案时「应用修复」不可用。</li>
+        <li><b>前后对比不换布局。</b>原片窗始终原画，合成窗显示所选版本；同源帧、同缩放、同聚焦，逐帧看相邻位置。</li>
+        <li><b>请求带上预案身份。</b>任务 ID + 预案 ID；服务端校验预案状态、素材指纹、修订版本、当前帧归属，内存叠加后走正常合成路径，不持久化。</li>
+        <li><b>缓存按素材+帧+模型设置+预案版本分。</b>快速切前后不串图；这一帧没有预案时给提示，预案过期给「重新检查」。</li>
+      </ol>
+    </div>
+    <div class="note">
+      <h3>应用与兜底</h3>
+      <ul>
+        <li>「应用修复」仍走已有接口；成功后刷新这一帧的合成与审阅状态，预览和导出用同一套：确认的主角 + 已应用的局部修复 + 原画决定。</li>
+        <li>身份不确定 → 「重新核对人物」；脸框/五官不可靠 → 「手动校正五官」；两者都在，先显五官校正。阈值与备用标记器收在「更多」。</li>
+        <li>关闭面板 = 丢弃预案，不算一次修改。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 场景 4 ============================================================ -->
+<section class="scene" data-scene="4" id="s4">
+  <div class="tbwrap">
+    <div class="compare">
+      <span>现在</span>
+      <div>
+        <div class="tbrow old" style="margin-bottom:4px">
+          <button class="tb" data-tip="入点">⇤</button><button class="tb" data-tip="出点">⇥</button><button class="tb" data-tip="切分">✂</button><button class="tb" data-tip="新增片段标记">＋</button><button class="tb" data-tip="角度段">◐</button><button class="tb" data-tip="删除">🗑</button><button class="tb" data-tip="撤销">↶</button><button class="tb" data-tip="重做">↷</button>
+        </div>
+        <div class="tbrow old">
+          <span class="num small">帧 24160 / 3330</span><span style="flex:1"></span>
+          <button class="tb" data-tip="上一帧">◀</button><button class="tb" data-tip="播放">▶</button><button class="tb" data-tip="下一帧">▶</button>
+          <span style="flex:1"></span><span class="num small">01:44.40</span>
+          <button class="tb">−</button><button class="tb">＋</button><span class="small muted">显示全片</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="compare">
+      <span>改后</span>
+      <div>
+        <div class="tbrow" id="s4-stage" data-w="wide" style="width:900px">
+          <div class="tbsec">
+            <button class="tb" data-tip="在播放头切分 · B">✂</button>
+            <button class="tb" data-tip="撤销剪辑 · Ctrl Z">↶</button>
+            <button class="tb on" id="s4-wrench" data-tip="修复选中片段">🔧</button>
+          </div>
+          <div class="tbsec" data-g="a">
+            <button class="tb" data-tip="添加角度段">◐</button>
+            <button class="tb" data-tip="重做剪辑 · Ctrl ⇧ Z">↷</button>
+            <button class="tb" data-tip="展开附加轨道">▤</button>
+          </div>
+          <div class="tbsec">
+            <button class="tb" data-g="d" data-tip="上一段">⏮</button>
+            <button class="tb" data-tip="上一帧 · ←">◀</button>
+            <button class="tb" data-tip="播放 / 暂停 · 空格">▶</button>
+            <button class="tb" data-tip="下一帧 · →">▶</button>
+            <button class="tb" data-g="d" data-tip="下一段">⏭</button>
+          </div>
+          <div class="sp"></div>
+          <div class="tbsec" style="border-right:0">
+            <span class="tbframe" id="s4-frame" data-g="f" data-tip="帧号输入；窄了就收进时间码">24160</span>
+            <span class="tb__time" id="s4-timecode" data-tip="点一下输入帧号">01:44.40</span>
+            <span style="display:flex;gap:4px" data-g="e">
+              <button class="tb" data-tip="缩小时间轴">−</button>
+              <button class="tb" data-tip="放大时间轴">＋</button>
+            </span>
+            <button class="tb tb--wide" data-g="c" data-tip="缩放时间轴，让完整视频显示在当前宽度内">全片</button>
+          </div>
+          <div class="tbslot">
+            <button class="tb" id="s4-more" data-tip="更多：放不下的低频动作">
+              ⋯<span class="tb__count" id="s4-more-count">0</span>
+            </button>
+          </div>
+        </div>
+        <div class="small muted" id="s4-state" style="margin-top:6px">900px · 全部常驻</div>
+      </div>
+    </div>
+
+    <div class="widthctl">
+      <span>窗口宽度</span>
+      <input type="range" id="s4-w" min="400" max="1120" value="900" step="10" aria-label="模拟窗口宽度">
+      <span class="num small" id="s4-wv">900 px</span>
+      <button class="btn btn--quiet small" data-w="1000">宽窗</button>
+      <button class="btn btn--quiet small" data-w="700">中窗</button>
+      <button class="btn btn--quiet small" data-w="520">窄窗</button>
+      <button class="btn btn--quiet small" data-w="420">极窄</button>
+    </div>
+    <div class="small muted">拖动滑杆看收纳顺序：先收<b style="color:var(--ink)">角度段 / 重做 / 附加轨道</b>，再把独立的帧号输入收成<b style="color:var(--ink)">点时间码跳转</b>。播放、定位、扳手三样永远常驻。悬停按钮看提示，点 ⋯ 看「更多」。</div>
+  </div>
+
+  <div class="notes">
+    <div class="note">
+      <h3>一行，三个区</h3>
+      <ol>
+        <li><b>左：切分、撤销、扳手；中：播放与前后帧；右：时间码与缩放。</b>剪辑动作和播放控制合并，不再上下两行。</li>
+        <li><b>扳手保留图标和 hover 提示「修复选中片段」</b>，和片段右键进的是同一个面板。</li>
+        <li><b>收纳有顺序：</b>角度段/重做/附加轨道 → 更多；再把独立帧号收成点时间码打开的跳转输入；播放/定位/修复不收纳。</li>
+        <li><b>复用现有回调和快捷键</b>，窗口缩放不重复绑事件。</li>
+        <li><b>切换只换内容不换布局：</b>修复前后、编辑/审阅、逐帧/连续播放，都保留用户原来的预览布局；扫描状态只在审阅页。</li>
+      </ol>
+    </div>
+    <div class="note note--warn">
+      <h3>容易做错的点</h3>
+      <ul>
+        <li>「更多」里必须还能用：不是隐藏，是换个地方放。</li>
+        <li>极窄时也别把播放按钮挤没；宁可再收「全片」。</li>
+        <li>时间码是可点的跳转入口，不只显示。</li>
+        <li>扳手在没有选中片段时禁用，不偷偷退化成别的作用。</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ 验收 ============================================================ -->
+<section class="checklist" aria-label="实施顺序与验收">
+  <details class="note" open>
+    <summary>① 主角确认与导出预检</summary>
+    <ul>
+      <li>单人视频全程不打开「多人物处理」，也不经过空的「审阅」页</li>
+      <li>换模型 loading：快速连续切换、旧请求晚回、失败重试</li>
+      <li>未确认主角 / 扫描未完成 / 有待审事项，三种导出提示都能一步走到入口</li>
+    </ul>
+  </details>
+  <details class="note">
+    <summary>② 定位、对比与返回</summary>
+    <ul>
+      <li>用原片 16:06 的漏换走一遍：标记定位 → 同帧切换 → 应用 → 撤销 → 返回</li>
+      <li>同一帧对照实际导出结果</li>
+      <li>边界：重复素材、混合帧率、剪辑修剪、多素材、预案过期、当前帧无更新、快速切换时的迟到响应</li>
+    </ul>
+  </details>
+  <details class="note">
+    <summary>③ 单行工具栏</summary>
+    <ul>
+      <li>宽窗 / 窄窗各开一次参数栏与审阅栏</li>
+      <li>常用控制可达，低频动作从「更多」可用</li>
+      <li>问题标记不干扰剪辑手柄与拖动；双预览等已选布局不自行改变</li>
+    </ul>
+  </details>
+  <details class="note">
+    <summary>④ 前后对照记录</summary>
+    <ul>
+      <li>同一素材记录：导入 → 首帧、选模型 → 首张合成预览、导出前人工确认次数</li>
+      <li>跑对应的时间轴 / 预览 / 工作区 / 导出预检回归</li>
+    </ul>
+  </details>
+</section>
+
+<div class="foot">
+  静态原型 · 依据《MergeStudio 界面改造实施方案》 · 帧号、进度、人脸均为示意 · 对应实现：<code>ui/js/cut-editor.js</code>、<code>review-page.js</code>、<code>analysis-ui.js</code>、<code>export-flow.js</code>、<code>toolbar.js</code>
+</div>
+</main>
+
+<div class="toast" id="toast" hidden></div>
+
+<script>
+(function(){
+  'use strict';
+  var $=function(s,r){return (r||document).querySelector(s);};
+  var $$=function(s,r){return Array.prototype.slice.call((r||document).querySelectorAll(s));};
+  var toastTimer;
+  function toast(msg){
+    var t=$('#toast'); t.textContent=msg; t.hidden=false;
+    clearTimeout(toastTimer); toastTimer=setTimeout(function(){t.hidden=true;},2600);
+  }
+
+  /* ---------------- 场景切换 ---------------- */
+  $$('#scenes [data-s]').forEach(function(b){
+    b.addEventListener('click',function(){
+      $$('#scenes [data-s]').forEach(function(x){x.setAttribute('aria-selected',String(x===b));});
+      $$('.scene').forEach(function(s){s.classList.toggle('on',s.dataset.scene===b.dataset.s);});
+      try{ if(history.replaceState) history.replaceState(null,'','#'+b.dataset.s); }catch(e){}
+    });
+  });
+  function jumpScene(n){
+    var b=$('#scenes [data-s="'+n+'"]'); if(b) b.click();
+  }
+  window.addEventListener('hashchange',function(){ jumpScene((location.hash||'').replace('#','')); });
+  if(location.hash) jumpScene(location.hash.replace('#',''));
+
+  /* ---------------- 场景 1 ---------------- */
+  var S1={state:'load',confirmed:false,primary:'身份A',scanDone:false,pending:2};
+  function s1faces(){
+    var st=S1.state, multi=st==='multi', single=st==='single';
+    $('#app1').classList.toggle('faces',multi||single);
+    $('#app1').classList.toggle('faces-multi',multi);
+    $$('#app1 .person--b').forEach(function(p){p.style.display=multi?'':'none';});
+    $('#s1-facenum').textContent=multi?'2 张脸':'1 张脸';
+  }
+  function s1render(){
+    var st=S1.state;
+    $('#app1').dataset.state=st;
+    $('#s1-loading').classList.toggle('hidden',st!=='load');
+    $('#s1-fail').classList.toggle('hidden',st!=='fail');
+    var showBar=(st==='multi'||st==='single')&&!S1.confirmed;
+    $('#s1-bar').classList.toggle('hidden',!showBar);
+    $('#s1-bar-text').textContent=st==='multi'?'画面里有两张脸：点一下要替换的那个人':'这次换的是这张脸吗？';
+    $('#s1-bar-hint').textContent=st==='multi'?'在原片上点，不用进多人物处理':'确认后全片沿用，可撤销';
+    $('#s1-bar-ok').style.display=st==='multi'?'none':'';
+    $('#s1-chip').classList.toggle('hidden',!S1.confirmed);
+    s1faces();
+    $('#s1-primary').textContent=S1.confirmed?('主角：'+S1.primary):'主角未确认';
+    $('#s1-primary').className='chip'+(S1.confirmed?' chip--ok':' chip--warn');
+    $('#s1-primary-name').textContent=S1.confirmed?'身份A-2':'—';
+    $('#s1-primary-scope').textContent=S1.confirmed?'全片 · 3 段':'—';
+    $('#s1-export').disabled=!S1.confirmed;
+    s1export();
+    $$('.rail [data-s1]').forEach(function(b){b.setAttribute('aria-pressed',String(b.dataset.s1===st));});
+  }
+  function s1export(){
+    var host=$('#s1-blockers'); if(!host) return;
+    var list=[];
+    if(!S1.confirmed) list.push({k:'primary',t:'主角未确认',a:'定位到预览，点一下要换的人',b:'去确认'});
+    if(!S1.scanDone) list.push({k:'scan',t:'无脸扫描 62% · 剩约 3 分钟',a:'去审阅页看进度，或重试',b:'去审阅'});
+    if(S1.pending>0) list.push({k:'pending',t:S1.pending+' 项待处理',a:'定位第一项',b:'定位'});
+    host.innerHTML='';
+    if(!list.length){
+      var ok=document.createElement('div'); ok.className='okline';
+      ok.innerHTML='<span class="dot dot--ok"></span>没有阻塞项，可以直接开始导出。';
+      host.appendChild(ok);
+    }
+    list.forEach(function(it){
+      var row=document.createElement('div'); row.className='blocker'; row.dataset.k=it.k;
+      row.innerHTML='<span class="dot dot--warn" style="margin-top:5px"></span><div><b></b><div class="muted"></div></div>';
+      row.querySelector('b').textContent=it.t; row.querySelector('.muted').textContent=it.a;
+      var btn=document.createElement('button'); btn.className='btn btn--quiet'; btn.textContent=it.b;
+      btn.addEventListener('click',function(){ s1resolve(it.k); });
+      row.appendChild(btn); host.appendChild(row);
+    });
+    $('#s1-start').disabled=list.length>0;
+  }
+  function s1resolve(k){
+    if(k==='primary'){ S1.state='single'; S1.confirmed=false; $('#s1-export-layer').classList.add('hidden'); toast('已回到预览 · 点一下画面里那张脸'); }
+    if(k==='scan'){ S1.scanDone=true; toast('扫描已完成（示意）'); }
+    if(k==='pending'){ S1.pending=0; toast('已处理掉 2 项（示意）'); }
+    s1render();
+  }
+  function s1confirm(which){
+    S1.confirmed=true; S1.state='confirmed'; S1.primary=which==='B'?'人物 B':'身份A';
+    s1render(); toast('主角已确认：'+S1.primary+' · 全片绑定（可撤销）');
+  }
+  $$('.rail [data-s1]').forEach(function(b){
+    b.addEventListener('click',function(){
+      S1.state=b.dataset.s1;
+      S1.confirmed=(S1.state==='confirmed');
+      s1render();
+    });
+  });
+  $('#s1-pane-src').addEventListener('click',function(e){
+    var box=e.target.closest('.fbox');
+    if(!box||!$('#app1').classList.contains('faces')) return;
+    s1confirm(box.classList.contains('fbox--b')?'B':'身份A');
+  });
+  $('#s1-bar-ok').addEventListener('click',function(){s1confirm('身份A');});
+  $('#s1-bar-no').addEventListener('click',function(){
+    toast('那就换个模型再试，或进「多人物处理」指定别人');
+  });
+  $('#s1-chip').querySelector('button').addEventListener('click',function(){
+    S1.confirmed=false; S1.state='single'; s1render(); toast('已撤销主角绑定');
+  });
+  $('#s1-open-export').addEventListener('click',function(){$('#s1-export-layer').classList.remove('hidden'); s1export();});
+  $('#s1-export').addEventListener('click',function(){$('#s1-export-layer').classList.remove('hidden'); s1export();});
+  $('#s1-export-close').addEventListener('click',function(){$('#s1-export-layer').classList.add('hidden');});
+  $('#s1-export-cancel').addEventListener('click',function(){$('#s1-export-layer').classList.add('hidden');});
+  $('#s1-export-reset').addEventListener('click',function(){
+    S1.confirmed=false; S1.state='multi'; S1.scanDone=false; S1.pending=2; s1render(); toast('已重置到「首帧两张脸」');
+  });
+  $('#s1-start').addEventListener('click',function(){ $('#s1-export-layer').classList.add('hidden'); toast('开始导出（示意）：预检全过，直接进进度'); });
+  s1render();
+
+  /* ---------------- 场景 2 ---------------- */
+  function s2select(key){
+    var src=$('[data-key="'+key+'"]'); if(!src) return;
+    var clip=src.dataset.clip, time=src.dataset.time, pos=parseFloat(src.dataset.pos);
+    $('#s2-play').style.left=pos+'%';
+    $$('#s2-tl .clip').forEach(function(c){c.classList.toggle('sel',c.dataset.clip===clip);});
+    $$('#s2-tl .issue').forEach(function(m){m.classList.toggle('cur',m.dataset.key===key);});
+    $$('#review-page .rev-item').forEach(function(r){r.classList.toggle('cur',r.dataset.key===key);});
+    $('#s2-caption').textContent='成片 '+time+' · 剪辑 '+clip+' · 已定位预览';
+    var saved=$('#s2-saved'); saved.hidden=false; saved.textContent='返回位置已记录 · 剪辑 '+clip+' · '+time;
+    $('#s2-return').hidden=true;
+  }
+  $$('#s2 [data-key]').forEach(function(el){
+    el.addEventListener('click',function(e){ if(el.closest('#s2-fix')) return; s2select(el.dataset.key); });
+  });
+  $$('[data-s2mode]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var mode=b.dataset.s2mode;
+      $('#app2').dataset.mode=mode;
+      $$('[data-s2mode]').forEach(function(x){ x.setAttribute('aria-pressed',String(x.dataset.s2mode===mode)); });
+      $$('#s2-mode [data-s2mode]').forEach(function(x){ x.setAttribute('aria-selected',String(x.dataset.s2mode===mode)); });
+      $('#s2-insp-edit').classList.toggle('hidden',mode!=='edit');
+      $('#s2-insp-review').classList.toggle('hidden',mode!=='review');
+    });
+  });
+  $$('.rail [data-s2]').forEach(function(b){
+    b.addEventListener('click',function(){
+      var kind=b.dataset.s2;
+      if(kind==='empty'){
+        var on=b.getAttribute('aria-pressed')!=='true';
+        b.setAttribute('aria-pressed',String(on));
+        $$('#review-page .rev-item').forEach(function(r){r.classList.toggle('hidden',on);});
+        $('#s2-emptystate').classList.toggle('hidden',!on);
+        var seg=$('#s2-insp-review .seg button'); if(seg) seg.textContent=on?'待处理 0':'待处理 4';
+        return;
+      }
+      if(kind==='fix'){ $('#s2-fix').classList.remove('hidden'); }
+    });
+  });
+  $('#s2-fix-open').addEventListener('click',function(){$('#s2-fix').classList.remove('hidden');});
+  $('#s2-fix-x').addEventListener('click',function(){$('#s2-fix').classList.add('hidden');});
+  function s2back(msg){
+    $('#s2-fix').classList.add('hidden');
+    var el=$('#s2-return'); el.hidden=false; el.textContent=msg;
+    setTimeout(function(){el.hidden=true;},4200);
+  }
+  $('#s2-fix-apply').addEventListener('click',function(){
+    if($('#s2-trimmed').checked){ s2back('原位置已被修剪 · 已定位同一剪辑最近有效帧 01:43.2'); toast('修复已应用 · 这一帧已刷新'); }
+    else { s2back('已恢复：剪辑 3 · 01:44.4 · 缩放 100% · 滚动原位'); toast('修复已应用 · 已返回原位置'); }
+  });
+  $('#s2-fix-close').addEventListener('click',function(){
+    if($('#s2-trimmed').checked){ s2back('原位置已被修剪 · 已定位同一剪辑最近有效帧 01:43.2'); toast('已关闭 · 预案未提交'); }
+    else { s2back('已恢复：剪辑 3 · 01:44.4 · 布局不变'); toast('已关闭 · 预案未提交'); }
+  });
+
+  /* ---------------- 场景 3 ---------------- */
+  var S3={state:'idle',ver:'before',expired:false};
+  (function buildFrames(){
+    var host=$('#s3-frames'); if(!host) return;
+    for(var i=0;i<20;i++){
+      var b=document.createElement('i');
+      if(i<14) b.className='ok'; else if(i<16) b.className='warn';
+      if(i===17) b.className+=' cur';
+      host.appendChild(b);
+    }
+  })();
+  function s3render(){
+    var st=S3.state;
+    $('#s3-idle').classList.toggle('hidden',st!=='idle');
+    $('#s3-busy').classList.toggle('hidden',st!=='busy');
+    $('#s3-ready').classList.toggle('hidden',!(st==='ready'||st==='applied'));
+    $('#s3-analyze').classList.toggle('hidden',st!=='idle');
+    $('#s3-recheck').classList.toggle('hidden',st!=='expired');
+    $('#s3-apply').classList.toggle('hidden',st!=='ready');
+    $('#s3-expired').classList.toggle('hidden',!S3.expired);
+    $('#s3-fixedchip').classList.toggle('hidden',st!=='applied');
+    $('#s3-bar').classList.toggle('hidden',!(st==='ready'||st==='applied'));
+    $('#s3-legend').classList.toggle('hidden',!(st==='ready'||st==='applied'));
+    $('#s3-trouble').classList.toggle('hidden',!(st==='ready'||st==='applied'));
+    var chip=$('#s3-statechip');
+    var map={idle:['未生成预案','chip chip--acc'],busy:['检查中','chip chip--acc'],ready:['预案就绪','chip chip--acc'],applied:['已应用 · 14 帧','chip chip--ok'],expired:['预案过期','chip chip--err']};
+    var m=map[st]||map.idle; chip.textContent=m[0]; chip.className=m[1];
+    $('#s3-summary').textContent = (st==='ready'||st==='applied')
+      ? '这段 20 帧里，14 帧有可用预案，2 帧需要人工，4 帧没有覆盖。'
+      : (st==='busy'?'正在逐帧比对，先出预览再问你要不要应用。':'');
+    $('#s3-summary').classList.toggle('hidden',!(st==='ready'||st==='applied'||st==='busy'));
+    /* 版本对比 */
+    $('#s3-ver-before').classList.toggle('on',S3.ver==='before');
+    $('#s3-ver-after').classList.toggle('on',S3.ver==='after');
+    $('#s3-synth').dataset.ver=S3.ver;
+    var after=(S3.ver==='after');
+    $('#s3-synthlabel').textContent = after?'修复后（预案 · 未提交）':'修复前（当前合成）';
+    $('#s3-badmark').classList.toggle('hidden',after);
+    $$('#s3-synth .person').forEach(function(p){ p.classList.toggle('person--bad',!after); });
+    $$('.rail [data-s3]').forEach(function(b){ if(b.dataset.s3!=='expire') b.setAttribute('aria-pressed',String(b.dataset.s3===st)); });
+  }
+  function s3ready(){
+    if(S3.expired){ S3.state='expired'; s3render(); return; }
+    S3.state='busy'; s3render();
+    setTimeout(function(){ if(S3.state==='busy'){ S3.state='ready'; s3render(); toast('预案就绪 · 14 帧可修（示意）'); } },1400);
+  }
+  $$('.rail [data-s3]').forEach(function(b){
+    b.addEventListener('click',function(){
+      if(b.dataset.s3==='expire'){
+        S3.expired=!S3.expired;
+        b.setAttribute('aria-pressed',String(S3.expired));
+        S3.state=S3.expired?'expired':(S3.state==='expired'?'idle':S3.state);
+        s3render(); return;
+      }
+      var st=b.dataset.s3;
+      if(st==='busy'||st==='ready'||st==='applied'){
+        if(st==='idle'){ S3.state='idle'; s3render(); return; }
+        S3.state='busy'; s3render();
+        setTimeout(function(){
+          S3.state=(st==='applied'?'applied':'ready');
+          if(st==='applied'){ S3.ver='after'; }
+          s3render();
+          if(st==='applied') toast('修复已应用 · 这一帧的合成与审阅状态已刷新');
+        },st==='applied'?900:700);
+        return;
+      }
+      S3.state=st; s3render();
+    });
+  });
+  $('#s3-analyze').addEventListener('click',function(){ S3.expired=false; s3ready(); });
+  $('#s3-recheck').addEventListener('click',function(){ S3.expired=false; s3ready(); });
+  $('#s3-apply').addEventListener('click',function(){
+    S3.state='applied'; S3.ver='after'; s3render();
+    var badge=$('#s3-badge'); if(badge) badge.textContent='1';
+    toast('修复已应用 · 该帧合成已刷新 · 审阅剩 1 项');
+  });
+  $('#s3-ver-before').addEventListener('click',function(){ S3.ver='before'; s3render(); });
+  $('#s3-ver-after').addEventListener('click',function(){
+    if(S3.state==='idle'){ toast('还没有预案 · 先「自动检查与修复」'); return; }
+    S3.ver='after'; s3render();
+  });
+  $('#s3-close').addEventListener('click',function(){ toast('已关闭 · 预案没有提交，画面回到正常合成'); });
+  s3render();
+  var stage=$('#s4-stage'), wInput=$('#s4-w');
+  function s4tier(w){ return w>=860?'wide':(w>=640?'mid':(w>=470?'narrow':'xnarrow')); }
+  function s4render(){
+    var w=+wInput.value, tier=s4tier(w);
+    stage.style.width=w+'px';
+    stage.dataset.w=tier;
+    $('#s4-wv').textContent=w+' px';
+    var hidden=[];
+    if(tier!=='wide') hidden.push('角度段 / 重做 / 附加轨道');
+    if(tier==='narrow'||tier==='xnarrow') hidden.push('帧号输入（改成点时间码）');
+    if(tier==='narrow'||tier==='xnarrow') hidden.push('「全片」');
+    if(tier==='xnarrow') hidden.push('上一段 / 下一段、缩放按钮');
+    $('#s4-state').textContent=w+'px · '+(hidden.length?'已收纳：'+hidden.join('、')+'（都能在「更多」里用）':'全部常驻，不需要「更多」');
+    $('#s4-more-count').textContent=hidden.length;
+    $$('#s4-more').forEach(function(b){ b.style.opacity=hidden.length?'1':'.5'; });
+  }
+  wInput.addEventListener('input',s4render);
+  $$('.widthctl [data-w]').forEach(function(b){
+    if(!b.dataset.w) return;
+    b.addEventListener('click',function(){ wInput.value=b.dataset.w; s4render(); });
+  });
+  /* 更多 popover */
+  var pop=null;
+  function closePop(){ if(pop){pop.remove(); pop=null;} }
+  $('#s4-more').addEventListener('click',function(e){
+    e.stopPropagation();
+    if(pop){ closePop(); return; }
+    pop=document.createElement('div'); pop.className='popover';
+    pop.innerHTML='<button>◐ 添加角度段</button><button>↷ 重做剪辑 <kbd>Ctrl ⇧ Z</kbd></button><button>▤ 展开附加轨道</button><div class="sep"></div><button>⤢ 显示全片</button><button># 跳转到帧…</button>';
+    var r=this.getBoundingClientRect();
+    document.body.appendChild(pop);
+    pop.style.position='fixed';
+    pop.style.top=(r.bottom+6)+'px';
+    pop.style.left=Math.max(8,Math.min(window.innerWidth-230,r.right-198))+'px';
+    pop.style.zIndex='90';
+    pop.addEventListener('click',function(ev){ if(ev.target.closest('button')){ closePop(); toast('从「更多」执行（示意）'); } });
+  });
+  document.addEventListener('click',function(){ closePop(); });
+  /* 时间码 → 跳转输入 */
+  var tc=$('#s4-timecode');
+  tc.addEventListener('click',function(e){
+    e.stopPropagation();
+    if(tc.classList.contains('edit')) return;
+    var old=tc.textContent;
+    tc.classList.add('edit'); tc.textContent='';
+    var input=document.createElement('input');
+    input.value='24160';
+    input.style.cssText='width:74px;background:transparent;border:0;color:#fff;font:11.5px var(--mono);outline:0';
+    tc.appendChild(input); input.focus(); input.select();
+    var settled=false;
+    function done(commit){
+      if(settled) return; settled=true;
+      tc.classList.remove('edit');
+      if(commit){ tc.textContent='00:04.80'; toast('跳到帧 '+input.value+'（示意）'); }
+      else { tc.textContent=old; }
+    }
+    input.addEventListener('keydown',function(ev){
+      if(ev.key==='Enter'){ ev.preventDefault(); done(true); }
+      if(ev.key==='Escape'){ done(false); }
+    });
+    input.addEventListener('blur',function(){ if(tc.classList.contains('edit')) done(false); });
+  });
+  $('#s4-wrench').addEventListener('click',function(e){ e.stopPropagation(); toast('打开修复选中片段（和右键入口同一个面板）'); });
+  s4render();
+
+  /* 便于分享/截图具体状态：?s=3&s1=multi&s2=review&s3=ready&s4=520&export=1 */
+  (function(){
+    var q=new URLSearchParams(location.search);
+    if(q.get('s')) jumpScene(q.get('s'));
+    if(q.get('s1')){ var b1=$('.rail [data-s1="'+q.get('s1')+'"]'); if(b1) b1.click(); }
+    if(q.get('s2')){ var b2=$('#s2-mode [data-s2mode="'+q.get('s2')+'"]'); if(b2) b2.click(); }
+    if(q.get('s3')){ var b3=$('.rail [data-s3="'+q.get('s3')+'"]'); if(b3) b3.click(); }
+    if(q.get('s4')){ wInput.value=q.get('s4'); s4render(); }
+    if(q.get('export')==='1'){ $('#s1-export-layer').classList.remove('hidden'); s1export(); }
+  })();
+})();
+</script>
+</body>
+</html>

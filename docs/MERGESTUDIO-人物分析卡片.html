@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>人物分析卡片 · 阶段与文案</title>
+<link rel="stylesheet" href="../assets/ui-kit.css">
+<link rel="stylesheet" href="../MergeStudio/ui/css/style.css">
+<style>
+  body { margin: 0; background: var(--page); }
+  main { width: min(900px, calc(100% - 32px)); margin: 48px auto; }
+  h1, h2, p { margin: 0; }
+  h1 { font-size: clamp(26px, 5vw, 38px); margin-bottom: 12px; }
+  h2 { font-size: 16px; margin-bottom: 12px; }
+  p, td, th { line-height: 1.6; }
+  .muted { color: var(--ink-2); }
+  .picker { margin: 28px 0 20px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  select { max-width: 100%; padding: 8px; font: inherit; }
+  .compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+  .compare section { min-width: 0; }
+  .old { margin: 0; width: min(100%, 340px); box-sizing: border-box; }
+  .demo-toolbar { display: flex; justify-content: flex-end; width: min(100%, 340px); padding: 6px 10px; border: 1px solid var(--rim); border-radius: var(--r-2); background: var(--panel); }
+  .demo-toolbar + p { margin-top: 8px; }
+  .old { display: grid; gap: 12px; padding: 12px; background: var(--panel); border: 1px solid var(--rim); border-radius: var(--r-3); }
+  .old__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+  .old__actions .btn.btn--quiet { border-color: transparent; }
+  .old__meter { height: 6px; border-radius: var(--r-pill); background: var(--hover); overflow: hidden; }
+  .old__meter span { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+  .inventory { margin-top: 34px; }
+  .table-wrap { margin-top: 12px; overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; text-align: left; font-size: 14px; }
+  th, td { padding: 9px 12px 9px 0; border-bottom: 1px solid var(--hairline); vertical-align: top; }
+  td:first-child { min-width: 84px; }
+  td:nth-child(2), td:nth-child(3) { min-width: 126px; }
+  .inventory .muted { margin-top: 10px; }
+  [hidden] { display: none; }
+  @media(max-width:620px) { main {margin: 24px auto} .compare {grid-template-columns: 1fr} }
+</style>
+</head>
+<body>
+<main>
+  <h1>人物分析卡片</h1>
+  <p class="muted">寻找换脸目标和人物分析共用一张卡片。切换阶段对照原来的标题和新版卡片。</p>
+  <div class="picker"><label for="stage">选择阶段</label><select id="stage"></select></div>
+  <div class="compare">
+    <section aria-label="原版"><h2>原版</h2><div class="old">
+      <strong id="old-title"></strong><p id="old-detail" class="muted"></p>
+      <div id="old-actions" class="old__actions"><button type="button" class="btn btn--quiet">收起</button><button type="button" class="btn btn--quiet">取消分析</button></div>
+      <div id="old-switch" class="muted">闪脸修复 · 已开启</div>
+      <div id="old-meter" class="old__meter"><span></span></div>
+    </div></section>
+    <section aria-label="新版"><h2>新版</h2><div class="demo-toolbar"><button id="auto-chip" class="chrome__toggle analysis-trigger" type="button" popovertarget="stage-card" aria-controls="stage-card" aria-expanded="false" aria-label="人物分析" title="人物分析">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7V5a2 2 0 0 1 2-2h2m10 0h2a2 2 0 0 1 2 2v2m0 10v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 15v-3m5 3V8m5 7v-4"/></svg>
+          <span class="analysis-trigger__meter" aria-hidden="true"><span id="auto-chip-fill"></span></span>
+        </button></div><p class="muted">点工具栏图标展开，点外部收起。</p><div id="stage-card" popover="auto" role="region" aria-label="人物分析详情"><div class="stage-card__sheet">
+      <div class="stage-card__heading"><span id="stage-card__name"></span><span id="stage-card__percent" hidden></span></div>
+      <p id="stage-card__title"></p><p id="stage-card__eta" class="stage-card__eta"></p>
+      <div id="stage-card__controls" class="stage-card__progress-row">
+        <div class="stage-card__bar"><div id="stage-card__fill"></div></div>
+        <button type="button" class="btn btn--icon stage-card__cancel" commandfor="stage-card" command="hide-popover" aria-label="取消分析" title="取消分析"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+      </div>
+      <div id="stage-card__body" hidden><div id="stage-card__stats">
+        <div class="stage-card__stat"><b>48 秒</b><span>换脸片段</span></div><div class="stage-card__stat"><b>12 秒</b><span>保留原画</span></div>
+        <div class="stage-card__stat"><b>3 处</b><span>已修复</span></div><div class="stage-card__stat"><b>2 处</b><span>待检查</span></div>
+      </div><div class="stage-card__actions"><button type="button" class="btn btn--quiet">稍后</button><button type="button" class="btn btn--primary">查看待检查项</button></div></div>
+    </div></div></section>
+  </div>
+  <section class="inventory"><h2>阶段与文案</h2>
+    <p class="muted">进度数字仅作示例。等待无脸扫描、补充参考、复核和重新匹配按需出现。找人完成、取消或失败后会收起卡片，由状态栏给出结果或原因。</p>
+    <div class="table-wrap"><table><thead><tr><th>任务</th><th>原标题</th><th>新版阶段</th><th>新版说明</th></tr></thead><tbody id="inventory"></tbody></table></div>
+  </section>
+</main>
+<script src="../MergeStudio/ui/js/auto-identity.js"></script>
+<script>
+const copy = { ...AutoIdentity.stageCopy, done: ['人物分析','分析完成','显示换脸片段、保留原画、已修复和待检查四项结果。'] };
+const stages = [
+  ['surveyPrepare','换脸目标匹配 · 正在准备…',null], ['surveySample','换脸目标匹配 · 正在抽样找人',38],
+  ['surveyCount','正在统计主角出镜帧数',52], ['prepare','正在准备人物参考…',null],
+  ['wait','人物分析 · 等待无脸扫描',null], ['preflight','正在核对素材…',null], ['analysis','人物匹配',42],
+  ['references','正在选取可靠的补充参考',72], ['tracks','正在按轨迹匹配人物',74],
+  ['fallback','正在复核身份不确定的帧',78], ['replay','人物匹配 · 正在重新匹配',80],
+  ['repair','自动补全',93], ['finalize','正在整理检查结果',99], ['done','检查完成',null]
+];
+const byId = id => document.getElementById(id);
+const select = byId('stage');
+for (const [key, before] of stages) {
+  const [task, title, detail] = copy[key];
+  select.add(new Option(task + ' / ' + title, key));
+  const row = byId('inventory').insertRow();
+  for (const text of [task, before, title, detail]) row.insertCell().textContent = text;
+}
+function render() {
+  const [key, before, percent] = stages.find(stage => stage[0] === select.value);
+  const [task, title, detail] = copy[key];
+  const done = key === 'done';
+  byId('old-title').textContent = before + (percent == null ? '' : ' · ' + percent + '%');
+  byId('old-detail').textContent = done ? '已换上、保留原画、自动补全、待检查。' : key.startsWith('survey') ? '从视频抽样找人，可能漏掉短暂入镜的人。可以继续预览。' : '先做人脸匹配，再自动补全短暂断点。可以继续预览和调参。';
+  for (const id of ['old-actions','old-switch','old-meter']) byId(id).hidden = done;
+  byId('old-meter').firstElementChild.style.width = (percent ?? 34) + '%';
+  byId('auto-chip').classList.toggle('is-busy', !done);
+  byId('auto-chip').classList.toggle('is-indeterminate', !done && percent == null);
+  byId('auto-chip-fill').style.width = percent == null ? '' : percent + '%';
+  byId('stage-card').classList.toggle('is-done', done);
+  byId('stage-card').classList.toggle('is-indeterminate', !done && percent == null);
+  byId('stage-card__name').textContent = task;
+  byId('stage-card__title').textContent = title;
+  byId('stage-card__eta').textContent = detail;
+  byId('stage-card__eta').hidden = done;
+  byId('stage-card__percent').textContent = percent == null ? '' : percent + '%';
+  byId('stage-card__percent').hidden = percent == null;
+  byId('stage-card__fill').style.width = percent == null ? '' : percent + '%';
+  byId('stage-card__controls').hidden = done;
+  byId('stage-card__body').hidden = !done;
+}
+select.addEventListener('change', render);
+render();
+</script>
+</body>
+</html>

@@ -1,0 +1,1 @@
+film-stack.svg is a local film.stack semantic adaptation using the film-strip vocabulary from Lucide film.svg with an offset back layer. It is not an original Apple SF Symbols export. Lucide ISC license is included in ../lucide/.

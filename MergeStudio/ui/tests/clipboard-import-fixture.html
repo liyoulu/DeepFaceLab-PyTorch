@@ -1,0 +1,12 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>剪贴板导入检查 · 合成数据</title>
+<link rel="stylesheet" href="/ui-kit.css"><link rel="stylesheet" href="/css/style.css"><link rel="stylesheet" href="/css/media-loading.css?v=20261101-clipboard-card1">
+<style>body{padding:var(--sp-5);box-sizing:border-box}main{max-width:960px;margin:auto}h1{font-size:var(--fs-3)}#preview-area{position:relative;height:460px;background:var(--inset);border:1px solid var(--hairline);border-radius:var(--r-3);margin:var(--sp-4) 0}.fixture-actions{display:flex;gap:var(--sp-3)}#fixture-result{color:var(--ink-2)}</style>
+<main><h1>剪贴板导入状态卡片检查</h1><p>合成测试数据，不读取系统剪贴板、不打开真实视频。</p><div class="fixture-actions"><button id="empty-import-video" class="btn btn--primary">从剪贴板读取</button><button id="fixture-ready" class="btn btn--quiet">模拟首帧就绪</button></div><div id="preview-area"></div><p id="fixture-result" role="status">点击主按钮，可查看真实组件的路径与 loading 状态。</p></main>
+<script>var App={state:{models:[],videos:[],videoPaths:{}},setStatus(){},guide:{refresh(){}}};</script><script src="/js/media-loading.js?v=20261101-clipboard-card1"></script><script src="/js/media-controls.js?v=20261101-clipboard-card1"></script>
+<script>
+let finish;App.renderVideoList=()=>{};App.readClipboardText=async()=> 'F:/合成测试/视频片段.mp4';
+window.fetch=async()=>new Response(JSON.stringify({path:'F:/合成测试/视频片段.mp4',name:'视频片段.mp4'}),{status:200,headers:{'Content-Type':'application/json'}});
+App.selectVideo=async()=>{const token=App.beginMediaLoad('正在生成首帧…','视频片段.mp4');await new Promise(resolve=>finish=resolve);App.endMediaLoad(token);return true;};
+document.getElementById('empty-import-video').onclick=async()=>{const result=await App.openFromClipboard();document.getElementById('fixture-result').textContent=result==='video'?'首帧就绪，导入完成，状态卡片已自动消失。':'导入未完成';};
+document.getElementById('fixture-ready').onclick=()=>finish?.();
+</script></html>

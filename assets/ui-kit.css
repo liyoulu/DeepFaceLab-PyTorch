@@ -1,0 +1,758 @@
+/* =============================================================================
+   assets/ui-kit.css —— 深变三端唯一设计文件
+   -----------------------------------------------------------------------------
+   法源：tszaks/design-thesis LLM.md v1.2（2026-08-26）
+   本文件是唯一允许出现颜色/字号/圆角/间距/曲线字面量的地方（thesis 5.1）。
+   视图样式表（MergeStudio/ui/css/style.css、WebUI/page_*.py、tools/faceid_browser.py）
+   只许说 var(--*)，或者复用下面的 .ui 基元类。跑 tools/ui_lint.py 校验。
+
+   三端：MergeStudio(8002) / DFL Monitor(6789) / faceid_browser(8104)
+
+   产品决策（docs/DESIGN.md 有全文）：
+   · 基底使用中性色；强调色/填充色各有语义 token，白字按钮使用已校验的深色填充。
+   · 玻璃预算 = 1 条 sticky bar（就是下面的 .chrome）；菜单/弹窗/toast 全部实心。
+   · 密度 = 桌面工具：正文以 13px 起；紧凑控件与触控场景分开校验，不宣称已全面通过无障碍验收。
+   ========================================================================== */
+
+:root {
+  /* ---- obsidian 三面模型（thesis 1.2）：page / card / inset，三个面永不合流 ---- */
+  --page: #050505;
+  --card: #121212;
+  --inset: #1c1c1e;
+  --chrome: rgba(18, 18, 18, .72);      /* 唯一允许 backdrop-filter 的那条 bar */
+  --rim: rgba(255, 255, 255, .12);      /* 深色下代替投影的描边 */
+  --hairline: rgba(255, 255, 255, .10); /* 只做分隔，不做层级暗示 */
+  --hairline-strong: rgba(255, 255, 255, .22);
+  --hover: rgba(255, 255, 255, .08);
+  --hover-strong: rgba(255, 255, 255, .14);
+  /* 分段控件 / 顶栏开关的选中档，比 hover-strong 再亮一档 */
+  --control-selected: rgba(255, 255, 255, .22);
+  --fill: rgba(255, 255, 255, .07);   /* 常驻控件的底（数值框、检查器下拉），和 hover 分档 */
+  /* 滚动条滑轨。必须是实色：::-webkit-scrollbar-thumb 的 background 给半透明色
+     （rgba）时，Chromium 常常整条滑轨都画不出来，用实色最稳。 */
+  --scroll-thumb: #4a4a4f;
+  --scroll-thumb-hover: #5f5f66;
+  --group: rgba(255, 255, 255, .04);      /* 分组卡片：只比面板亮 +6 通道（参考图的弱层级） */
+  --panel: #1f1f23;                       /* 侧栏 / 检查器面板：比内容卡再亮一档 */
+
+  /* ---- 文字（thesis 1.2）：ink / secondary / tertiary ---- */
+  --ink: #fff;
+  --ink-2: #8e8e93;
+  /* 只给 placeholder / hint / 禁用态，不承载信息。
+     旧值 #929298 比 --ink-2 还亮，主次层级反而倒挂；这里压到明显暗于次级文字，
+     仍保持作为时间轴「原画/未检测」填充块可见。 */
+  --ink-3: #6e6e73;
+  --ramp-2: rgba(255, 255, 255, .28);   /* 单色热度阶梯第 2 档（thesis 1.1） */
+  --ramp-3: rgba(255, 255, 255, .55);   /* 单色热度阶梯第 3 档 */
+
+  /* ---- 动作色：中性黑白，只给"文字反白"这类用途 ---- */
+  --act: #fff;
+  --act-ink: #000;
+  --act-soft: rgba(255, 255, 255, .12);
+
+  /* ---- 强调色（苹果 systemBlue dark）。只用于"当前状态 / 可操作"，
+         静态分隔线、卡片、次级文字一律neutral，避免满屏发蓝 ---- */
+  --accent: #0a84ff;
+  --accent-fill: #0066cc;
+  --accent-fill-hover: #075bb4;
+  --scrim: rgba(0, 0, 0, .62);
+  --accent-soft: rgba(10, 132, 255, .14);
+  --accent-line: rgba(10, 132, 255, .55);
+  --accent-ink: #fff;
+
+  /* ---- 两个语义信号，永不装饰；红底只给会丢数据的动作 ---- */
+  --caution: #ff9f0a;
+  --caution-soft: rgba(255, 159, 10, .14);
+  --error: #ff3b30;
+  --error-fill: #c62020;
+  --error-fill-hover: #b01c1c;
+  --error-soft: rgba(255, 59, 48, .14);
+  /* Timeline protection: preserved source content, separate from swap selection. */
+  --segment-original: #30d158;
+  --segment-original-soft: rgba(48, 209, 88, .14);
+  /* People segments: categorical metadata, never a confidence/heat scale. */
+  --segment-single: var(--accent);
+  --segment-single-soft: rgba(10, 132, 255, .16);
+  --segment-multi: #665675;
+  --segment-multi-soft: rgba(102, 86, 117, .55);
+  --segment-unknown: #77777f;
+  --segment-unknown-soft: rgba(119, 119, 127, .20);
+
+  /* ---- 阴影（thesis 1.3）：仅浮层可用；深色下靠 rim 补 ---- */
+  --shadow-float: 0 16px 32px rgba(0, 0, 0, .30), 0 4px 12px rgba(0, 0, 0, .30), 0 1px 1px rgba(0, 0, 0, .20);
+  --shadow-toast: 0 8px 24px rgba(0, 0, 0, .45);
+  --popover: rgba(44, 44, 46, .88);     /* 浮层材料：苹果 #2c2c2e，R=G，B 只 +2，不发青 */
+  --shadow-knob: 0 1px 3px rgba(0, 0, 0, .45);   /* 滑轨滑块这种小件 */
+
+  /* ---- 圆角（thesis 1.6 只许这几个值） ---- */
+  --r-0: 4px;
+  --r-1: 6px;
+  --r-2: 10px;
+  --r-3: 14px;
+  --r-4: 18px;
+  --r-5: 24px;
+  --r-pill: 9999px;
+
+  /* ---- 间距（4pt 栅格，只许这几个值） ---- */
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-5: 20px;
+  --sp-6: 24px;
+  --sp-7: 32px;
+  --sp-8: 40px;
+
+  /* ---- 字阶（thesis 1.5）。13px 是地板，--fs-dense 只给图表轴/时轴刻度 ---- */
+  --fs-1: 13px;
+  --fs-2: 15px;
+  --fs-3: 18px;
+  --fs-4: 24px;
+  --fs-dense: 12px; /*dense*/
+  --lh: 1.45;
+  --w-reg: 400;
+  --w-med: 500;
+  --w-strong: 600;
+
+  --font: "SF Pro Text", -apple-system, BlinkMacSystemFont, "Segoe UI Variable Text",
+          "Segoe UI", "PingFang SC", "Microsoft YaHei UI", system-ui, sans-serif;
+  --font-num: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+  /* 终端/日志：拉丁与数字走等宽，中文用本机最干净的黑体，避免宋体那种突兀感 */
+  --marquee-fill: rgba(10, 132, 255, .12);   /* 相册拖框 */
+  --warn-marquee: #ffd60a;          /* 时间轴框选：警告黄 */
+  --warn-marquee-soft: rgba(255, 214, 10, .08);
+  --warn-marquee-ring: rgba(255, 214, 10, .35);
+  --font-log: ui-monospace, "SF Mono", "Cascadia Mono", Consolas,
+              "Noto Sans SC", "Microsoft YaHei UI", "Microsoft YaHei", "DengXian", monospace;
+
+  /* ---- 命中（thesis 1.6）：桌面 36px 起，交互行 44–56px ---- */
+  /* 三档尺寸，分工明确，同级内绝不再出现第二种尺寸 */
+  --hit-panel: 24px;   /* 面板/检查器里的控件（数值框、下拉） */
+  --hit-bar: 28px;     /* 工具条 / 时间轴的图标按钮 */
+  --hit-seg: 32px;     /* 分段控件（工具栏、检查器顶部、侧栏） */
+  --hit: 36px;         /* 通用按钮基线，弹窗表单使用 */
+  --hit-lg: 44px;      /* 弹窗主操作 */
+  --hit-sm: 28px;
+  --row: 44px;
+
+  /* ---- 动效（thesis 2.3）：expo-out，100 网格，全部 ≤300ms ---- */
+  --ease-out: cubic-bezier(.16, 1, .3, 1);
+  --t-press: 100ms;
+  --t-hover: 150ms;
+  --t-pop: 200ms;
+  --t-sheet: 300ms;
+}
+
+/* ============================== 基座 ============================== */
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: var(--w-reg) var(--fs-1) / var(--lh) var(--font);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+::selection { background: var(--accent-soft); color: var(--ink); }
+
+/* 焦点（thesis 2.2）：鼠标 :focus 不出光晕（靠 caret 与边框加深），
+   只有键盘 :focus-visible 才给 2px 环。 */
+:focus { outline: none; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { -webkit-tap-highlight-color: transparent; }
+img { -webkit-user-drag: none; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--scroll-thumb); border-radius: var(--r-pill); }
+::-webkit-scrollbar-thumb:hover { background: var(--scroll-thumb-hover); }
+* { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, .16) transparent; }
+
+/* 所有数字用等宽数字，布局永不抖（thesis 1.5） */
+.num {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+.mono { font-family: var(--font-num); }
+
+/* 按压反馈在 pointer-down 就发生，不是释放才反馈（thesis 1.0 #9 / 2.3） */
+.pressable { transition: transform var(--t-press) var(--ease-out); }
+.pressable:active { transform: scale(.97); }
+
+/* ============================== 三面 ============================== */
+
+/* 浮层：菜单 / 弹窗 / toast。实心 + 阴影，不做玻璃（thesis 1.4） */
+.float {
+  background: var(--card);
+  border: 1px solid var(--rim);
+  border-radius: var(--r-4);
+  box-shadow: var(--shadow-float);
+}
+
+/* 内嵌面：输入框、分组详情。永不与它所在的页面同色（thesis 1.2） */
+.inset {
+  background: var(--inset);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-2);
+}
+
+/* 分隔线：只做分隔 */
+.hairline { height: 1px; background: var(--hairline); border: 0; margin: 0; }
+
+/* 行：44px 起，直接躺在页面上，不套卡片 */
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: var(--row);
+  padding: 0 var(--sp-4);
+}
+.row + .row { border-top: 1px solid var(--hairline); }
+.row__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--ink);
+  font-size: var(--fs-1);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.row__hint { color: var(--ink-2); font-size: var(--fs-1); }
+
+/* 扁平区块标题。CJK 没有大小写，用字距 + 半粗表达 kicker（thesis 1.5） */
+.kicker {
+  font-size: var(--fs-1);
+  font-weight: var(--w-strong);
+  letter-spacing: .08em;
+  color: var(--ink-2);
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+.kicker:first-child { margin-top: 0; }
+
+/* 小徽标 / 计数 */
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--sp-1);
+  height: 20px;
+  padding: 0 var(--sp-2);
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .10);
+  color: var(--ink-2);
+  font-size: var(--fs-dense); /*dense*/
+  font-weight: var(--w-med);
+  font-variant-numeric: tabular-nums;
+}
+.chip--caution { background: var(--caution-soft); color: var(--caution); }
+.chip--error { background: var(--error-soft); color: var(--error); }
+.chip--act { background: var(--accent-fill); color: var(--accent-ink); }
+
+/* ============================== 顶部 chrome ==============================
+   三端共用同一条：56px、唯一玻璃层、左侧身份块、右侧动作组（主操作永远最右） */
+.chrome {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  flex: 0 0 auto;
+  height: 56px;
+  padding: 0 var(--sp-5);
+  background: var(--chrome);
+  backdrop-filter: blur(20px) saturate(180%);
+  -webkit-backdrop-filter: blur(20px) saturate(180%);
+  border-bottom: 1px solid var(--hairline);
+}
+.chrome__id { display: flex; align-items: center; gap: var(--sp-2); min-width: 0; }
+.chrome__title { font-size: var(--fs-2); font-weight: var(--w-strong); white-space: nowrap; }
+.chrome__meta { font-size: var(--fs-1); color: var(--ink-2); white-space: nowrap; }
+.chrome__spacer { flex: 1 1 auto; min-width: var(--sp-2); }
+.chrome__actions { display: flex; align-items: center; gap: var(--sp-2); flex: 0 0 auto; }
+.chrome__divider { width: 1px; height: 20px; background: var(--hairline); flex: 0 0 auto; }
+
+/* ============================== 控件 ============================== */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  height: var(--hit);
+  padding: 0 var(--sp-4);
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .08);
+  color: var(--ink);
+  font: var(--w-med) var(--fs-1) / 1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-hover) var(--ease-out), transform var(--t-press) var(--ease-out);
+}
+.btn:hover { background: var(--hover-strong); }
+.btn:active { transform: scale(.97); }
+.btn[disabled], .btn.is-disabled {
+  background: rgba(255, 255, 255, .06);
+  color: var(--ink-3);
+  cursor: default;
+  transform: none;
+}
+.btn--primary { background: var(--accent-fill); color: var(--accent-ink); }
+.btn--primary:hover { background: var(--accent-fill-hover); }
+.btn--quiet { background: transparent; color: var(--ink-2); }
+.btn--quiet:hover { background: var(--hover); color: var(--ink); }
+.btn--danger { background: var(--error-fill); color: #fff; }
+.btn--danger:hover { background: var(--error-fill-hover); }
+.btn--lg { height: var(--hit-lg); padding: 0 var(--sp-5); }
+.btn--icon { width: 34px; height: var(--hit-bar); padding: 0; }
+/* flex 容器里的 SVG 会被主轴挤压，必须显式禁止收缩 */
+.btn--icon svg { flex: 0 0 auto; }
+.btn svg { flex: 0 0 auto; }
+.btn--block { width: 100%; }
+
+.seg {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  height: var(--hit-seg);
+  border-radius: var(--r-2);
+  background: rgba(255, 255, 255, .06);
+}
+.seg__item {
+  height: calc(var(--hit-seg) - 4px);
+  padding: 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-1);
+  background: transparent;
+  color: var(--ink-2);
+  font: var(--w-med) var(--fs-1) / 1 var(--font);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--t-hover) var(--ease-out), color var(--t-hover) var(--ease-out);
+}
+.seg__item:hover { color: var(--ink); }
+/* 按下/选中：正蓝底 + 白 symbol（--accent-ink），不是浅蓝底蓝字 */
+.seg__item[aria-selected="true"],
+.seg__item.is-on { background: var(--accent-fill); color: var(--accent-ink); }
+
+.switch {
+  position: relative;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 20px;
+  border: 0;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .16);
+  cursor: pointer;
+  transition: background var(--t-hover) var(--ease-out);
+}
+.switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .4);
+  transition: transform var(--t-hover) var(--ease-out), background var(--t-hover) var(--ease-out);
+}
+.switch[aria-checked="true"] { background: var(--accent); }
+.switch[aria-checked="true"]::after { transform: translateX(14px); background: #fff; }
+
+/* 数值框：内嵌面，chromeless 底 + hairline，focus 转墨（thesis 2.2） */
+.field {
+  height: var(--hit);
+  padding: 0 var(--sp-3);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-2);
+  background: var(--inset);
+  color: var(--ink);
+  font: var(--w-reg) var(--fs-1) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--t-hover) var(--ease-out);
+}
+.field::placeholder { color: var(--ink-3); }
+.field:hover { border-color: var(--hairline-strong); }
+.field:focus, .field:focus-visible { border-color: var(--ink); }
+/* 上下拖动调参的光标暗示 */
+.field--scrub { cursor: ns-resize; }
+
+.select {
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='m7 15 5 5 5-5' stroke='%238e8e93' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='m7 9 5-5 5 5' stroke='%238e8e93' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 8px center;
+  background-size: 16px 16px;
+  padding-right: 26px;
+  cursor: pointer;
+}
+
+/* 进度条：轨道 hairline，填充 = 动作色 */
+.progress {
+  height: 6px;
+  border-radius: var(--r-pill);
+  background: rgba(255, 255, 255, .10);
+  overflow: hidden;
+}
+.progress__fill {
+  height: 100%;
+  width: 0;
+  border-radius: var(--r-pill);
+  background: var(--accent);
+  transition: width var(--t-pop) var(--ease-out);
+}
+
+/* ============================== 浮层 ============================== */
+
+/* 层级，自下而上：content → .chrome → .menu → sheet → alert → .toast */
+.menu {
+  position: fixed;
+  z-index: 60;
+  min-width: 200px;
+  max-width: 340px;
+  padding: 5px;
+  background: var(--popover);
+  backdrop-filter: blur(20px) saturate(1.4);
+  -webkit-backdrop-filter: blur(20px) saturate(1.4);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-2);
+  box-shadow: var(--shadow-toast);
+}
+.menu__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  border-radius: var(--r-1);
+  color: var(--ink);
+  font-size: var(--fs-1);
+  cursor: pointer;
+}
+.menu__item:hover { background: var(--hairline-strong); }
+:root {
+  /* 几何来源：assets/icons/lucide/check.svg */
+  --icon-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+.menu__item[aria-checked="true"]::after,
+.menu__item[aria-selected="true"]::after {
+  content: "";
+  width: 14px;
+  height: 14px;
+  margin-left: auto;
+  flex: none;
+  color: var(--ink);
+  background: currentColor;
+  -webkit-mask: var(--icon-check) center / contain no-repeat;
+  mask: var(--icon-check) center / contain no-repeat;
+}
+.check-mark {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  flex: none;
+  vertical-align: -2px;
+  background: currentColor;
+  -webkit-mask: var(--icon-check) center / contain no-repeat;
+  mask: var(--icon-check) center / contain no-repeat;
+}
+.menu__item--danger { color: var(--error); }
+.menu__item--danger:hover { background: var(--error-soft); }
+.menu__sep { height: 1px; margin: var(--sp-2) var(--sp-1); background: var(--hairline); }
+.menu__label {
+  padding: var(--sp-2) var(--sp-3) var(--sp-1);
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+}
+
+/* toast：一次一条，新的替换旧的（thesis 2.7） */
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: var(--sp-6);
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-4);
+  max-width: min(560px, 80vw);
+  padding: var(--sp-3) var(--sp-5);
+  border-radius: var(--r-pill);
+  background: var(--card);
+  border: 1px solid var(--rim);
+  box-shadow: var(--shadow-toast);
+  color: var(--ink);
+  font-size: var(--fs-1);
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(-50%) translateY(8px);
+  transition: opacity var(--t-pop) var(--ease-out), transform var(--t-pop) var(--ease-out);
+}
+.toast[data-show="1"] { opacity: 1; transform: translateX(-50%) translateY(0); pointer-events: auto; }
+.toast--error { border-color: rgba(255, 59, 48, .5); }
+
+/* ============================== 五状态（thesis 2.4） ============================== */
+
+/* 骨架必须复刻真实布局，不许在空白区域放转圈 */
+.skeleton {
+  /*skeleton*/ background: linear-gradient(90deg, rgba(255, 255, 255, .05), rgba(255, 255, 255, .10), rgba(255, 255, 255, .05));
+  background-size: 200% 100%;
+  border-radius: var(--r-1);
+  animation: ui-skeleton 1.2s linear infinite;
+}
+@keyframes ui-skeleton { to { background-position: -200% 0; } }
+
+/* Preview shimmer uses a moving diagonal band rather than repainting its surface. */
+:root { --preview-shimmer: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.10) 48%, transparent 66%); } /*skeleton*/
+
+.empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-7) var(--sp-4);
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  text-align: center;
+}
+.empty__action { margin-top: var(--sp-2); }
+
+/* ============================== 减少动效 ============================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; background: rgba(255, 255, 255, .07); }
+  .pressable, .btn, .seg__item, .switch, .field, .toast, .progress__fill, .irow {
+    transition-duration: 1ms;
+  }
+  .pressable:active, .btn:active { transform: none; }
+}
+
+
+/* ============================== 检查器（MergeStudio） ============================== */
+
+/* 分组卡片：一列参数装在一张卡里，卡内用内缩浅分割线 */
+.igroup {
+  background: var(--group);
+  border-radius: var(--r-3);
+  overflow: hidden;
+}
+
+/* 行：symbol + 标签 + 右侧控件；右侧控件右对齐 */
+.irow {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 50px;
+  padding: 0 10px;
+  max-height: 96px;
+  overflow: hidden;
+  transition: max-height .24s var(--ease-out), opacity .18s var(--ease-out), padding .24s var(--ease-out);
+}
+.irow.is-collapsed {
+  min-height: 0;
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.irow.is-collapsed::before { display: none; }
+.irow + .irow::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 0;
+  top: 0;
+  height: 1px;
+  background: var(--hairline);
+}
+.irow__icon { flex: 0 0 auto; display: inline-flex; color: rgba(255, 255, 255, .45); }
+.irow__icon svg { width: 20px; height: 20px; }
+.irow__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--fs-2);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 数值框：单位在框内、右侧三阶灰；高 32px，圆角 6px */
+/* 数值框：与文字同高（24px）。
+   单位绝对定位在右侧预留槽位，input 用固定右内边距 → 有没有单位，数字都落在同一条竖线上 */
+.field--num {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  width: 84px;
+  height: 24px;
+  padding: 0 20px;
+  border: 1px solid transparent;
+  border-radius: var(--r-1);
+  background: var(--fill);
+  cursor: ns-resize;
+  transition: border-color var(--t-hover) var(--ease-out), background var(--t-hover) var(--ease-out);
+}
+.field--num:hover { border-color: var(--hairline-strong); }
+.field--num input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: var(--w-reg) var(--fs-1) / 1 var(--font);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  padding: 0;
+  outline: none;
+}
+/* 复位按钮：左侧绝对定位，与右侧单位槽位对称 */
+.field__reset {
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  transform: translateY(-50%);
+  background: transparent;
+  color: var(--ink-2);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity var(--t-hover) var(--ease-out), color var(--t-hover) var(--ease-out),
+              background var(--t-hover) var(--ease-out);
+}
+/* 几何来源：assets/icons/lucide/rotate-ccw.svg；用 mask 上色，避免再插一段 SVG */
+.field__reset::before {
+  content: "";
+  position: absolute;
+  inset: 1px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8'/%3E%3Cpath d='M3 3v5h5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* 悬停数值框时复位按钮才浮现；已改动过的值常驻显示。颜色与右侧单位完全一致 */
+.field--num:hover .field__reset,
+.field--num.is-dirty .field__reset { opacity: 1; }
+.field__reset:hover { color: var(--ink-2); background: var(--hover-strong); }
+
+/* 单位占一个绝对定位的固定槽位，不参与数字的宽度分配 */
+.field__unit {
+  position: absolute;
+  right: 5px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 12px;
+  color: var(--ink-2);
+  font-size: var(--fs-1);
+  line-height: 1;
+  text-align: right;
+  pointer-events: none;
+}
+
+/* 静默下拉：平时只有一个圆形箭头底座，hover 才出圆角矩形 */
+.select--quiet,
+.as-merge select:not([multiple]):not(.sm__native) {
+  flex: 0 0 auto;
+  appearance: none;
+  -webkit-appearance: none;
+  max-width: 58%;
+  height: 24px;
+  padding: 0 26px 0 var(--sp-3);
+  border: 0;
+  border-radius: var(--r-1);
+  background-color: transparent;
+  background-image: url("data:image/svg+xml,%3Csvg width='24' height='24' viewBox='0 0 24 24' xmlns='http://www.w3.org/2000/svg'%3E%3Ccircle cx='12' cy='12' r='10' fill='rgba(255,255,255,0.14)'/%3E%3Cpath d='m7 15 5 5 5-5' stroke='%23e6e6e6' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Cpath d='m7 9 5-5 5 5' stroke='%23e6e6e6' stroke-width='2' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0 center;
+  background-size: 18px 18px;
+  color: var(--ink-2);
+  font: var(--w-reg) var(--fs-2) / 1 var(--font);
+  text-align: right;
+  cursor: pointer;
+  text-overflow: ellipsis;
+  transition: background-color var(--t-hover) var(--ease-out), color var(--t-hover) var(--ease-out);
+}
+.select--quiet:is(:hover,:focus-visible,[aria-expanded="true"]),
+.as-merge select:not([multiple]):not(.sm__native):is(:hover,:focus-visible) {
+  background-color: rgba(255, 255, 255, .10);
+  color: var(--ink);
+}
+.select--quiet option,
+.as-merge select:not([multiple]) option { background: var(--card); color: var(--ink); }
+
+/* 分区标题行的右侧小下拉（Apple 的 All ⇕） */
+.kicker--row {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  margin: var(--sp-6) 0 var(--sp-2);
+}
+.kicker--row .kicker { margin: 0; flex: 1 1 auto; }
+.kicker--row .select--quiet { height: 28px; max-width: none; }
+/* 自绘下拉后，真正的 flex 子项是 .sm 包装，右对齐要加在它身上 */
+.kicker--row .sm { margin-left: auto; }
+.kicker--row .sm__btn { height: 28px; }
+
+
+/* ============================== Apple 式下拉（自绘弹出层） ==============================
+   原生 <select> 的弹出列表无法做圆角，所以只把它留作值与 change 语义（视觉隐藏），
+   触发按钮与弹出菜单都自绘：菜单是圆角矩形的 .menu。 */
+.sm {
+  position: relative;
+  display: inline-flex;
+  flex: 0 0 auto;
+  max-width: 58%;
+}
+.sm__native {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  pointer-events: none;
+}
+.sm__btn { max-width: none; width: 100%; }
+.sm__menu { z-index: 70; }
+
+/* 检查器里的分段图标按钮排布（工具栏 / 侧栏头部两处共用） */
+/* 图标分段：与文字分段同一档 32px，不再有「小一号」的变体 */
+.seg--icons .seg__item { width: 34px; padding: 0; justify-content: center; }
+.seg--icons .seg__item svg { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* Shared feedback and resilient materials. */
+:root{color-scheme:dark}
+@keyframes ui-enter{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes ui-crossfade{from{opacity:.55}to{opacity:1}}
+.menu{animation:ui-enter var(--t-pop) var(--ease-out)}
+.chrome{background:var(--card)}
+@supports(backdrop-filter:blur(1px)){.chrome{background:var(--chrome)}}
+@media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.chrome,.menu{background:var(--card);backdrop-filter:none;-webkit-backdrop-filter:none}}
+@media(prefers-reduced-motion:reduce){.menu,.export-layer,.insp-pane,#app-shell,#app-shell-scrim{animation:none;transition:none}body.as-push #viewport,body.as-push #topbar,body.as-push #grid,body.as-push #grid-pad{transition:none}}
+
+/* ============================== 滚动条基元（全站单一来源） ==============================
+   修复：editor.css / people.css 原来同写了标准属性 scrollbar-width/color:auto ——
+   Chromium 见到标准属性就忽略 ::-webkit-scrollbar，时间轴与轨道的自定义 thumb
+   全部失效回退原生粗条。标准属性已从那两处移除，全站统一走 webkit 私有。
+   这里只给低特异性的元素级基元：#timeline-scroll / #track-scrollbar 等局部
+   id 规则（10px 轨道版）按特异性自然压过，不需要 !important（style.css 禁 important）。 */
+::-webkit-scrollbar { width:8px; height:8px; }
+::-webkit-scrollbar-track { background:transparent; }
+::-webkit-scrollbar-thumb { background:var(--scroll-thumb); border-radius:var(--r-pill);
+  border:2px solid transparent; background-clip:padding-box; }
+::-webkit-scrollbar-thumb:hover { background:var(--scroll-thumb-hover); }
+::-webkit-scrollbar-button, ::-webkit-scrollbar-corner { display:none; background:transparent; }
+::-webkit-scrollbar-thumb:vertical { min-height:24px; }
+::-webkit-scrollbar-thumb:horizontal { min-width:24px; }

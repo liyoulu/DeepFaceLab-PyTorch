@@ -1,0 +1,157 @@
+__pycache__/
+*.pyc
+.superpowers/
+*.pth
+*.pt
+*.onnx
+*.npy
+*.dat
+workspace/
+dev/
+*.onnx.*
+python/
+pack_source.bat
+pack_source.py
+modelhub/onnx/tensorrt_engines/
+modelhub/onnx/FaceParser/
+bf16_optimization_guide.md
+tools/bench_*
+*.engine
+1.log
+
+# Large binaries
+ffmpeg/*.exe
+
+# Research/temp
+hypothesis/
+*.log
+*.cache
+
+# IDE
+.idea/
+
+# CI cache
+core/biliauth/.wbi_cache.json
+
+# Test images
+workspace/test_*.png
+workspace/test_*.jpg
+
+# Model weights
+*.onnx
+*.onnx.*
+*.pth
+*.pt
+*.npy
+*.dfm
+*.engine
+*.dat
+
+# Binaries
+*.exe
+*.dll
+*.so
+
+# Python runtime
+python/
+
+# Workspace data
+workspace/
+
+# Large dirs
+ffmpeg/
+dev/
+hypothesis/
+
+# Temp
+*.log
+*.cache
+*.zip
+*.rar
+*.7z
+node_modules/
+ui/user/
+使用说明.txt
+PyQt-SiliconUI-main/
+
+# Experimental/research tools (orphan scripts)
+tools/bench_*
+tools/build_*
+tools/convert_*
+tools/onnx_*
+tools/split_*
+tools/verify_*
+tools/TF_TO_TORCH_*
+tools/__pycache__/
+FaceCompleter/
+
+# ⚠️ 例外：TF→Torch 转换工具是【用户要用的功能】，不是孤立脚本。
+#    core/leras/layers/Saveable.py 的注释就直接引用了 convert_dfl_tf_to_torch.py。
+#    之前它们被上面的 tools/convert_* / verify_* / TF_TO_TORCH_* 一起挡住了，
+#    结果 clone 本仓库的人根本拿不到转换器 —— 只能转换 DF 模型的修复也就无从谈起。
+!tools/convert_dfl_tf_to_torch.py
+!tools/verify_converted_dfl_model.py
+!tools/TF_TO_TORCH_CONVERSION.md
+
+# ============================================================
+# 以下为本次本地仓库初始化时新增的排除项
+# ============================================================
+
+# 【硬要求】不含另一个项目（DeepFaceLive-NextGen）的代码。
+# modelhub/xlib 是 DeepFaceLive 的库副本（3.6 GB），
+# modelhub/onnx/* 依赖它的 xlib.onnxruntime / xlib.trt / xlib.face。
+# 这不是本项目源码，一律不进仓库。
+modelhub/xlib/
+modelhub/modelhub/
+
+# 研究笔记与实验脚本（本地资料，不入库）
+hypothesis/
+
+# GPU / TensorRT 实验脚本：内含另一个项目（DeepFaceLive-NextGen）的路径与产物，不入库
+DFL_GPU_LAB/
+
+# Cursor / 本地编辑器
+.cursor/
+*.orig
+*.rej
+
+# 构建与临时产物
+*.tmp
+*.bak2
+
+# Agent Tool 本地状态（含会话标题、本地路径，属隐私，禁止入库）
+.reasonix/
+reasonix.toml
+
+# 本地环境/临时（ui-dark 工作区追加）
+_pipcache/
+*.bak_autofix
+tools/*.exe
+ui/user/
+_tools_tmp/
+_unzip_log.txt
+
+# 本地调试脚本/一次性补丁/手动备份/临时目录（2026-10-09）
+*.bak-*
+_*.py
+_*.js
+_*.json
+_*.txt
+*.log
+_trash/
+_chrome_direct/
+_chrome_local/
+_fix_backup_20260930/
+
+# 本地工作目录（skill 暂存/归档/日志）
+_archive/
+_public_shenbian/
+logs/
+
+# 运行时/临时目录（2026-10-23 整理）
+tmp/
+_fix_winps/
+_tmp_merge_test/
+.cprof-h2/
+MergeStudio/tests/real/
+_eli5*.html
